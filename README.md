@@ -1,0 +1,29 @@
+<p align="center"><img src="docs/images/banner.svg" alt="stellar-engine" width="100%"></p>
+
+Replay every Stellar ledger since Soroban launched (Feb 2024), then keep up with new ledgers live.
+
+- Reads ledgers from the public data lake
+- Replays ledger ranges in parallel
+- Resumes from a checkpoint
+- Follows new ledgers as they close
+
+## Structure
+
+```
+src/
+├── lib.rs        exports
+├── error.rs      what can fail
+└── config.rs     reads .config.json
+docs/             one .md per src file
+fixtures/         one real pubnet ledger
+```
+
+## Docs
+
+Start at [docs/lib.md](docs/lib.md).
+
+## Run
+
+```bash
+cargo test
+```

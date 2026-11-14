@@ -17,6 +17,7 @@ src/
 ├── layout.rs     ledger → file path
 ├── decode.rs     file → ledgers
 └── datalake.rs   downloads from S3
+examples/         fetch_batch: time a real fetch
 tests/            fixture + live pubnet tests
 docs/             one .md per src file
 fixtures/         one real pubnet ledger
@@ -31,4 +32,6 @@ Start at [docs/lib.md](docs/lib.md).
 ```bash
 cargo test                # offline
 cargo test -- --ignored   # against pubnet
+
+cargo run --release --example fetch_batch -- 65474600 20
 ```

@@ -30,9 +30,13 @@ The versions hold the same fields we need, so the helpers just `match` on all th
 
 ## Functions
 
-**`decode_batch(compressed)`**: zstd → XDR → `LedgerCloseMetaBatch`. No network, no async. Decoding is the slow part of replay, so it stays a plain function that can run on many threads later.
-- Bad zstd → `Error::Decompress`
-- Bad XDR → `Error::Xdr`
+**`decode_batch(compressed)`**: `decompress` then `parse`. No network, no async. Decoding is the slow part of replay, so it stays a plain function that can run on many threads later.
+
+**`decompress(compressed)`**: zstd → XDR bytes. Bad zstd → `Error::Decompress`.
+
+**`parse(xdr)`**: XDR bytes → `LedgerCloseMetaBatch`. Bad XDR → `Error::Xdr`.
+
+The two are separate so each can be timed (see [fetch_batch.md](fetch_batch.md)).
 
 **`ledger_sequence(meta)`**: the ledger's number, from its header.
 

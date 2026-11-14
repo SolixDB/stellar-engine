@@ -5,7 +5,14 @@ use stellar_xdr::{
 use crate::error::{Error, Result};
 
 pub fn decode_batch(compressed: &[u8]) -> Result<LedgerCloseMetaBatch> {
-    let xdr = zstd::stream::decode_all(compressed).map_err(Error::Decompress)?;
+    parse(&decompress(compressed)?)
+}
+
+pub fn decompress(compressed: &[u8]) -> Result<Vec<u8>> {
+    zstd::stream::decode_all(compressed).map_err(Error::Decompress)
+}
+
+pub fn parse(xdr: &[u8]) -> Result<LedgerCloseMetaBatch> {
     Ok(LedgerCloseMetaBatch::from_xdr(xdr, Limits::none())?)
 }
 

@@ -35,4 +35,4 @@ Every data lake has a `.config.json` that says how its files are laid out.
 - a size is `0` (we divide by it)
 - folder size overflows `u32`
 
-Prev: [error.md](error.md)
+Prev: [error.md](error.md) · Next: [layout.md](layout.md)

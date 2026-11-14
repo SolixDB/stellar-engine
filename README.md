@@ -13,7 +13,8 @@ Replay every Stellar ledger since Soroban launched (Feb 2024), then keep up with
 src/
 ├── lib.rs        exports
 ├── error.rs      what can fail
-└── config.rs     reads .config.json
+├── config.rs     reads .config.json
+└── layout.rs     ledger → file path
 docs/             one .md per src file
 fixtures/         one real pubnet ledger
 ```

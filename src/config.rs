@@ -2,7 +2,6 @@ use serde::Deserialize;
 
 use crate::error::{Error, Result};
 
-/// Contents of `<datalake>/.config.json` (SEP-54).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DataLakeConfig {
@@ -20,7 +19,6 @@ impl DataLakeConfig {
         Ok(config)
     }
 
-    /// Number of ledgers covered by one partition directory.
     pub fn ledgers_per_partition(&self) -> u32 {
         // Cannot overflow: checked in `validate`.
         self.ledgers_per_batch * self.batches_per_partition

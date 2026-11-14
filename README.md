@@ -14,7 +14,9 @@ src/
 ├── lib.rs        exports
 ├── error.rs      what can fail
 ├── config.rs     reads .config.json
-└── layout.rs     ledger → file path
+├── layout.rs     ledger → file path
+└── decode.rs     file → ledgers
+tests/            tests against the fixture
 docs/             one .md per src file
 fixtures/         one real pubnet ledger
 ```

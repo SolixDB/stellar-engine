@@ -41,4 +41,4 @@ If there's one file per folder, there's no folder.
 | `no_partition_dir` | 65473815 | 1 file per folder → no folder |
 | `last_ledger_does_not_overflow` | `u32::MAX` | No crash at the top |
 
-Prev: [config.md](config.md)
+Prev: [config.md](config.md) · Next: [decode.md](decode.md)

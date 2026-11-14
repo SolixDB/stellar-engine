@@ -19,6 +19,16 @@ pub enum Error {
 
     #[error("invalid data lake config: {0}")]
     InvalidConfig(String),
+
+    #[error("{key} holds ledgers {got:?}, expected {expected:?}")]
+    UnexpectedBatch {
+        key: String,
+        expected: (u32, u32),
+        got: (u32, u32),
+    },
+
+    #[error("decode task failed: {0}")]
+    Task(#[from] tokio::task::JoinError),
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;

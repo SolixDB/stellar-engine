@@ -51,4 +51,4 @@ In `tests/decode_fixture.rs`, using the real file in `fixtures/`.
 | `rejects_bad_xdr` | Valid zstd, junk inside → `Xdr` |
 | `rejects_truncated_file` | Half a file → error |
 
-Prev: [layout.md](layout.md)
+Prev: [layout.md](layout.md) · Next: [datalake.md](datalake.md)

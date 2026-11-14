@@ -10,6 +10,8 @@ The engine downloads a file, decompresses it and decodes it. Each error is one w
 | `Xdr` | Bytes don't match the schema. Usually a new Stellar protocol: upgrade `stellar-xdr` |
 | `ConfigParse` | `.config.json` isn't valid JSON |
 | `InvalidConfig` | `.config.json` has values we can't use |
+| `UnexpectedBatch` | Downloaded file holds different ledgers than asked for |
+| `Task` | The decode thread crashed |
 
 `Result<T>` is short for `Result<T, Error>`.
 

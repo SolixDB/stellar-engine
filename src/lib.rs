@@ -1,9 +1,11 @@
 pub mod config;
+pub mod datalake;
 pub mod decode;
 pub mod error;
 pub mod layout;
 
 pub use config::DataLakeConfig;
+pub use datalake::{DataLake, PUBNET_URL};
 pub use decode::{decode_batch, ledger_sequence, transaction_count};
 pub use error::{Error, Result};
 pub use layout::{batch_range, object_key};

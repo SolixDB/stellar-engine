@@ -15,8 +15,9 @@ src/
 ├── error.rs      what can fail
 ├── config.rs     reads .config.json
 ├── layout.rs     ledger → file path
-└── decode.rs     file → ledgers
-tests/            tests against the fixture
+├── decode.rs     file → ledgers
+└── datalake.rs   downloads from S3
+tests/            fixture + live pubnet tests
 docs/             one .md per src file
 fixtures/         one real pubnet ledger
 ```
@@ -28,5 +29,6 @@ Start at [docs/lib.md](docs/lib.md).
 ## Run
 
 ```bash
-cargo test
+cargo test                # offline
+cargo test -- --ignored   # against pubnet
 ```

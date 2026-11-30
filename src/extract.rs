@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use sha2::{Digest, Sha256};
 use stellar_xdr::{
-    GeneralizedTransactionSet, Hash, LedgerCloseMeta, TransactionEnvelope, TransactionPhase,
+    FeeBumpTransactionInnerTx, GeneralizedTransactionSet, LedgerCloseMeta, MuxedAccount,
+    TransactionEnvelope, TransactionPhase, TransactionResultPair, TransactionResultResult,
     TxSetComponent,
 };
 
@@ -27,6 +28,70 @@ pub fn extract_ledger(meta: &LedgerCloseMeta) -> Ledger {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Transaction {
+    pub hash: String,
+    pub index: u32,
+    pub source_account: String,
+    pub fee_account: String,
+    pub fee_charged: i64,
+    pub successful: bool,
+    pub result_code: i32,
+}
+
+pub fn extract_transactions(
+    meta: &LedgerCloseMeta,
+    network_id: [u8; 32],
+) -> Result<Vec<Transaction>> {
+    let envelopes = match_envelopes(meta, network_id)?;
+    Ok(results(meta)
+        .into_iter()
+        .zip(envelopes)
+        .zip(1..)
+        .map(|((pair, envelope), index)| {
+            let (source_account, fee_account) = accounts(envelope);
+            let result = &pair.result.result;
+            Transaction {
+                hash: pair.transaction_hash.to_string(),
+                index,
+                source_account,
+                fee_account,
+                fee_charged: pair.result.fee_charged,
+                successful: matches!(
+                    result,
+                    TransactionResultResult::TxSuccess(_)
+                        | TransactionResultResult::TxFeeBumpInnerSuccess(_)
+                ),
+                result_code: result.discriminant() as i32,
+            }
+        })
+        .collect())
+}
+
+fn accounts(envelope: &TransactionEnvelope) -> (String, String) {
+    match envelope {
+        TransactionEnvelope::TxV0(e) => {
+            let source = base_address(&MuxedAccount::Ed25519(e.tx.source_account_ed25519.clone()));
+            (source.clone(), source)
+        }
+        TransactionEnvelope::Tx(e) => {
+            let source = base_address(&e.tx.source_account);
+            (source.clone(), source)
+        }
+        TransactionEnvelope::TxFeeBump(e) => {
+            let FeeBumpTransactionInnerTx::Tx(inner) = &e.tx.inner_tx;
+            (
+                base_address(&inner.tx.source_account),
+                base_address(&e.tx.fee_source),
+            )
+        }
+    }
+}
+
+fn base_address(account: &MuxedAccount) -> String {
+    account.clone().account_id().to_string()
+}
+
 pub fn network_id(passphrase: &str) -> [u8; 32] {
     Sha256::digest(passphrase.as_bytes()).into()
 }
@@ -39,8 +104,9 @@ pub fn match_envelopes(
     for envelope in envelopes(meta) {
         by_hash.insert(envelope.hash(network_id)?, envelope);
     }
-    result_hashes(meta)
+    results(meta)
         .into_iter()
+        .map(|pair| &pair.transaction_hash)
         .map(|hash| {
             by_hash
                 .get(&hash.0)
@@ -79,22 +145,30 @@ fn envelopes(meta: &LedgerCloseMeta) -> Vec<&TransactionEnvelope> {
         .collect()
 }
 
-fn result_hashes(meta: &LedgerCloseMeta) -> Vec<&Hash> {
+fn results(meta: &LedgerCloseMeta) -> Vec<&TransactionResultPair> {
     match meta {
-        LedgerCloseMeta::V0(m) => m
-            .tx_processing
-            .iter()
-            .map(|t| &t.result.transaction_hash)
-            .collect(),
-        LedgerCloseMeta::V1(m) => m
-            .tx_processing
-            .iter()
-            .map(|t| &t.result.transaction_hash)
-            .collect(),
-        LedgerCloseMeta::V2(m) => m
-            .tx_processing
-            .iter()
-            .map(|t| &t.result.transaction_hash)
-            .collect(),
+        LedgerCloseMeta::V0(m) => m.tx_processing.iter().map(|t| &t.result).collect(),
+        LedgerCloseMeta::V1(m) => m.tx_processing.iter().map(|t| &t.result).collect(),
+        LedgerCloseMeta::V2(m) => m.tx_processing.iter().map(|t| &t.result).collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stellar_xdr::{MuxedAccountMed25519, Uint256};
+
+    #[test]
+    fn muxed_account_becomes_base_address() {
+        let key = Uint256([7; 32]);
+        let muxed = MuxedAccount::MuxedEd25519(MuxedAccountMed25519 {
+            id: 42,
+            ed25519: key.clone(),
+        });
+        assert_eq!(
+            base_address(&muxed),
+            base_address(&MuxedAccount::Ed25519(key))
+        );
+        assert!(base_address(&muxed).starts_with('G'));
     }
 }

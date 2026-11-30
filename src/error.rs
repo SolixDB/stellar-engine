@@ -30,6 +30,9 @@ pub enum Error {
         got: (u32, u32),
     },
 
+    #[error("ledger {ledger} has a result for transaction {hash} but no envelope")]
+    MissingEnvelope { ledger: u32, hash: String },
+
     #[error("decode task failed")]
     Task(#[from] tokio::task::JoinError),
 }

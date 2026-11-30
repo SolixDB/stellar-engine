@@ -12,6 +12,7 @@ The engine downloads a file, decompresses it and decodes it. Each error is one w
 | `InvalidConfig` | `.config.json` has values we can't use |
 | `WrongNetwork` | The data lake is for another network (e.g. testnet instead of pubnet) |
 | `UnexpectedBatch` | Downloaded file holds different ledgers than asked for |
+| `MissingEnvelope { ledger, hash }` | A result has no matching transaction. Usually the wrong network passphrase |
 | `Task` | The decode thread crashed |
 
 Errors that wrap another error don't repeat it in their message. `anyhow` prints the cause on its own line.

@@ -1172,6 +1172,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "stellar-xdr",
  "thiserror",
  "tokio",

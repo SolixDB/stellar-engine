@@ -33,6 +33,9 @@ pub enum Error {
     #[error("ledger {ledger} has a result for transaction {hash} but no envelope")]
     MissingEnvelope { ledger: u32, hash: String },
 
+    #[error("failed to serialize to json")]
+    Serialize(#[source] serde_json::Error),
+
     #[error("decode task failed")]
     Task(#[from] tokio::task::JoinError),
 }

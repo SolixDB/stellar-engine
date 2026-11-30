@@ -6,6 +6,7 @@ Turns a decoded `LedgerCloseMeta` into plain structs the rest of the engine can 
 LedgerCloseMeta (V0 | V1 | V2)  →  Ledger
                                 →  envelope for each result
                                 →  Transaction for each result
+                                →  Operation for each operation
 ```
 
 ## Ledger
@@ -41,6 +42,29 @@ Result codes in the fixture:
 | 1 | `TxFeeBumpInnerSuccess` | 7 |
 | -1 | `TxFailed` | 34 |
 
+## Operation
+
+| Field | From |
+|---|---|
+| `transaction_index` | `index` of its `Transaction` |
+| `index` | Position in the transaction's operations, starting at 1 |
+| `source_account` | The operation's own `source_account`, else the transaction's, as `G…` |
+| `kind` | Operation type, e.g. `Payment`, `ManageSellOffer` |
+| `body` | The operation body as JSON |
+| `result` | The operation's result as JSON, or none |
+
+Fee bumps: operations and results come from the inner transaction.
+
+`result` is none when the transaction failed before running its operations (e.g. `TxBadSeq`). `TxFailed` still has a result for every operation.
+
+Example (fixture, transaction 1):
+
+| Field | Value |
+|---|---|
+| `kind` | `Payment` |
+| `body` | `{"payment":{"destination":"GDPQ…","asset":{"credit_alphanum4":{"asset_code":"EOS",…}},"amount":"20031250000000"}}` |
+| `result` | `{"op_inner":{"payment":"no_trust"}}` |
+
 ## Matching transactions to results
 
 A ledger keeps transactions (envelopes) and results in two lists, in different orders. Results only carry the transaction hash, so we hash every envelope and look it up.
@@ -62,6 +86,8 @@ Transaction hash = SHA-256 of (network id + transaction). Network id = SHA-256 o
 
 **`extract_transactions(meta, network_id)`**: one `Transaction` per result, in the order they ran. Uses `match_envelopes` to find each envelope.
 
+**`extract_operations(meta, network_id)`**: every operation of every transaction, in order.
+
 **`match_envelopes(meta, network_id)`**: returns one envelope per entry of `tx_processing`, in the same order. A result with no envelope gives `MissingEnvelope`.
 
 ## Tests
@@ -75,6 +101,9 @@ In `tests/extract_fixture.rs`, using the real file in `fixtures/`.
 | `wrong_passphrase_gives_missing_envelope` | Testnet passphrase gives `MissingEnvelope` |
 | `extracts_transactions` | 120 successful and 34 failed, matching Horizon |
 | `fee_bump_uses_inner_source` | Fee bump #13: inner source, outer fee account |
+| `operation_counts_add_up` | 417 operations, counts per kind, indexes run 1, 2, 3… per transaction |
+| `operation_source_falls_back_to_transaction` | Tx 1 uses the transaction's source, tx 6 its own |
+| `successful_transactions_have_operation_results` | All 274 operations of successful transactions have a result |
 
 Unit test in `src/extract.rs`: `muxed_account_becomes_base_address` (no muxed accounts in the fixture).
 

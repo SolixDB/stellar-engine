@@ -1,10 +1,11 @@
 use std::collections::HashMap;
 
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use stellar_xdr::{
-    FeeBumpTransactionInnerTx, GeneralizedTransactionSet, LedgerCloseMeta, MuxedAccount,
-    TransactionEnvelope, TransactionPhase, TransactionResultPair, TransactionResultResult,
-    TxSetComponent,
+    FeeBumpTransactionInnerTx, GeneralizedTransactionSet, InnerTransactionResultResult,
+    LedgerCloseMeta, MuxedAccount, Operation as XdrOperation, OperationResult, TransactionEnvelope,
+    TransactionPhase, TransactionResultPair, TransactionResultResult, TxSetComponent,
 };
 
 use crate::decode::header;
@@ -66,6 +67,67 @@ pub fn extract_transactions(
             }
         })
         .collect())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Operation {
+    pub transaction_index: u32,
+    pub index: u32,
+    pub source_account: String,
+    pub kind: String,
+    pub body: String,
+    pub result: Option<String>,
+}
+
+pub fn extract_operations(meta: &LedgerCloseMeta, network_id: [u8; 32]) -> Result<Vec<Operation>> {
+    let envelopes = match_envelopes(meta, network_id)?;
+    let mut operations = Vec::new();
+    for ((pair, envelope), transaction_index) in results(meta).into_iter().zip(envelopes).zip(1..) {
+        let (tx_source, _) = accounts(envelope);
+        let results = operation_results(&pair.result.result);
+        for (i, op) in operations_of(envelope).iter().enumerate() {
+            operations.push(Operation {
+                transaction_index,
+                index: i as u32 + 1,
+                source_account: op
+                    .source_account
+                    .as_ref()
+                    .map_or_else(|| tx_source.clone(), base_address),
+                kind: op.body.name().to_string(),
+                body: to_json(&op.body)?,
+                result: results.and_then(|r| r.get(i)).map(to_json).transpose()?,
+            });
+        }
+    }
+    Ok(operations)
+}
+
+fn to_json(value: &impl Serialize) -> Result<String> {
+    serde_json::to_string(value).map_err(Error::Serialize)
+}
+
+fn operations_of(envelope: &TransactionEnvelope) -> &[XdrOperation] {
+    match envelope {
+        TransactionEnvelope::TxV0(e) => &e.tx.operations,
+        TransactionEnvelope::Tx(e) => &e.tx.operations,
+        TransactionEnvelope::TxFeeBump(e) => {
+            let FeeBumpTransactionInnerTx::Tx(inner) = &e.tx.inner_tx;
+            &inner.tx.operations
+        }
+    }
+}
+
+fn operation_results(result: &TransactionResultResult) -> Option<&[OperationResult]> {
+    match result {
+        TransactionResultResult::TxSuccess(r) | TransactionResultResult::TxFailed(r) => Some(r),
+        TransactionResultResult::TxFeeBumpInnerSuccess(inner)
+        | TransactionResultResult::TxFeeBumpInnerFailed(inner) => match &inner.result.result {
+            InnerTransactionResultResult::TxSuccess(r)
+            | InnerTransactionResultResult::TxFailed(r) => Some(r),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 fn accounts(envelope: &TransactionEnvelope) -> (String, String) {

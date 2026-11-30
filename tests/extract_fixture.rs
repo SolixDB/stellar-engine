@@ -1,6 +1,6 @@
 use stellar_engine::{
-    Error, PUBNET_PASSPHRASE, Transaction, decode_batch, extract_ledger, extract_transactions,
-    match_envelopes, network_id,
+    Error, Operation, PUBNET_PASSPHRASE, Transaction, decode_batch, extract_ledger,
+    extract_operations, extract_transactions, match_envelopes, network_id,
 };
 
 const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
@@ -66,4 +66,61 @@ fn fee_bump_uses_inner_source() {
             result_code: 1,
         }
     );
+}
+
+#[test]
+fn operation_counts_add_up() {
+    let batch = decode_batch(FIXTURE).unwrap();
+    let ops =
+        extract_operations(&batch.ledger_close_metas[0], network_id(PUBNET_PASSPHRASE)).unwrap();
+    assert_eq!(ops.len(), 417);
+    assert_eq!(
+        ops.iter().filter(|o| o.kind == "ManageSellOffer").count(),
+        151
+    );
+    assert_eq!(
+        ops.iter()
+            .filter(|o| o.kind == "InvokeHostFunction")
+            .count(),
+        4
+    );
+    for pair in ops.windows(2) {
+        let next = if pair[1].transaction_index == pair[0].transaction_index {
+            pair[0].index + 1
+        } else {
+            1
+        };
+        assert_eq!(pair[1].index, next);
+    }
+}
+
+#[test]
+fn operation_source_falls_back_to_transaction() {
+    let batch = decode_batch(FIXTURE).unwrap();
+    let ops =
+        extract_operations(&batch.ledger_close_metas[0], network_id(PUBNET_PASSPHRASE)).unwrap();
+    let find = |tx, op| {
+        ops.iter()
+            .find(|o| o.transaction_index == tx && o.index == op)
+            .unwrap()
+    };
+    assert_eq!(
+        find(1, 1).source_account,
+        "GC5RKBYCJELS3G7G5NIQE5PHFGCHAN2BEAVDN4VX77WDJMNQH2K2QM6P"
+    );
+    assert_eq!(
+        find(6, 1).source_account,
+        "GCEETSI6ZGG3CS37YUFAUKCCJSCOILXL43JOJVZ435KBJ5NICDYY4EMP"
+    );
+}
+
+#[test]
+fn successful_transactions_have_operation_results() {
+    let batch = decode_batch(FIXTURE).unwrap();
+    let meta = &batch.ledger_close_metas[0];
+    let txs = extract_transactions(meta, network_id(PUBNET_PASSPHRASE)).unwrap();
+    let ops = extract_operations(meta, network_id(PUBNET_PASSPHRASE)).unwrap();
+    let successful = |o: &&Operation| txs[o.transaction_index as usize - 1].successful;
+    assert!(ops.iter().filter(successful).all(|o| o.result.is_some()));
+    assert_eq!(ops.iter().filter(successful).count(), 274);
 }

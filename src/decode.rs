@@ -33,7 +33,7 @@ pub fn transaction_count(meta: &LedgerCloseMeta) -> usize {
     }
 }
 
-fn header(meta: &LedgerCloseMeta) -> &LedgerHeaderHistoryEntry {
+pub(crate) fn header(meta: &LedgerCloseMeta) -> &LedgerHeaderHistoryEntry {
     match meta {
         LedgerCloseMeta::V0(m) => &m.ledger_header,
         LedgerCloseMeta::V1(m) => &m.ledger_header,

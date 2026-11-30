@@ -16,6 +16,7 @@ src/
 ├── config.rs     reads .config.json
 ├── layout.rs     ledger → file path
 ├── decode.rs     file → ledgers
+├── extract.rs    ledgers → plain structs
 └── datalake.rs   downloads from S3
 examples/         fetch_batch: time a real fetch
 tests/            fixture + live pubnet tests

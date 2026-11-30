@@ -42,7 +42,7 @@ The two are separate so each can be timed (see [fetch_batch.md](fetch_batch.md))
 
 **`transaction_count(meta)`**: number of transactions in the ledger, failed ones included.
 
-**`header`**: private. Gets the header out of any version.
+**`header`**: crate-only. Gets the header out of any version. Also used by [extract.rs](extract.md).
 
 ## Tests
 
@@ -55,4 +55,4 @@ In `tests/decode_fixture.rs`, using the real file in `fixtures/`.
 | `rejects_bad_xdr` | Valid zstd, junk inside → `Xdr` |
 | `rejects_truncated_file` | Half a file → error |
 
-Prev: [layout.md](layout.md) · Next: [datalake.md](datalake.md)
+Prev: [layout.md](layout.md) · Next: [extract.md](extract.md)

@@ -23,7 +23,7 @@ If there's one file per folder, there's no folder.
 
 **`object_key(config, ledger)`**: the full path.
 
-**`batch_range(config, ledger)`**: first and last ledger in that file. Used later to check the decoded file is the right one.
+**`batch_range(config, ledger)`**: first and last ledger in that file. `fetch_batch` uses it to check the decoded file is the right one.
 
 **`range`**: rounds down to a multiple of `size`, returns `(start, end)`.
 

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use bytes::Bytes;
 use reqwest::{Client, StatusCode};
 use stellar_xdr::LedgerCloseMetaBatch;
@@ -9,6 +11,9 @@ use crate::layout::{batch_range, object_key};
 
 pub const PUBNET_URL: &str =
     "https://aws-public-blockchain.s3.us-east-2.amazonaws.com/v1.1/stellar/ledgers/pubnet";
+pub const PUBNET_PASSPHRASE: &str = "Public Global Stellar Network ; September 2015";
+
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct DataLake {
     client: Client,
@@ -17,11 +22,11 @@ pub struct DataLake {
 }
 
 impl DataLake {
-    pub async fn connect(base_url: impl Into<String>) -> Result<Self> {
-        let client = Client::new();
+    pub async fn connect(base_url: impl Into<String>, network_passphrase: &str) -> Result<Self> {
+        let client = Client::builder().timeout(REQUEST_TIMEOUT).build()?;
         let base_url = base_url.into().trim_end_matches('/').to_string();
         let body = get(&client, &base_url, ".config.json").await?;
-        let config = DataLakeConfig::from_json(&body)?;
+        let config = DataLakeConfig::from_json(&body, network_passphrase)?;
         Ok(Self {
             client,
             base_url,

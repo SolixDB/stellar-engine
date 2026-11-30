@@ -1,7 +1,13 @@
 [package]
-name = "stellar-engine"
+name = "solixdb-stellar-engine"
 version = "0.1.0"
 edition = "2024"
+description = "Replays Stellar ledgers from the public data lake"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/SolixDB/stellar-engine"
+
+[lib]
+name = "stellar_engine"
 
 [dependencies]
 bytes = "1.12.1"
@@ -15,4 +21,4 @@ zstd = "0.14.4"
 
 [dev-dependencies]
 anyhow = "1.0.104"
-tokio = { version ="1.54.1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }

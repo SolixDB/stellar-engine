@@ -4,16 +4,21 @@ use stellar_xdr::{
 
 use crate::error::{Error, Result};
 
+const XDR_DEPTH_LIMIT: u32 = 500;
+
 pub fn decode_batch(compressed: &[u8]) -> Result<LedgerCloseMetaBatch> {
-    parse(&decompress(compressed)?)
+    decode_xdr(&decompress(compressed)?)
 }
 
 pub fn decompress(compressed: &[u8]) -> Result<Vec<u8>> {
     zstd::stream::decode_all(compressed).map_err(Error::Decompress)
 }
 
-pub fn parse(xdr: &[u8]) -> Result<LedgerCloseMetaBatch> {
-    Ok(LedgerCloseMetaBatch::from_xdr(xdr, Limits::none())?)
+pub fn decode_xdr(xdr: &[u8]) -> Result<LedgerCloseMetaBatch> {
+    Ok(LedgerCloseMetaBatch::from_xdr(
+        xdr,
+        Limits::depth(XDR_DEPTH_LIMIT),
+    )?)
 }
 
 pub fn ledger_sequence(meta: &LedgerCloseMeta) -> u32 {

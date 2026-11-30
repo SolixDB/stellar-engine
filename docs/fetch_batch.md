@@ -33,13 +33,13 @@ First run: 20 recent ledgers, one at a time, one CPU core, a laptop → S3 us-ea
 
 - **Fetch is the bottleneck.** ~1 s for ~250 KB is likely the network to us-east-2, not the CPU. Not measured yet: whether many downloads at once, or a server near S3, closes the gap.
 - **Parse is ~3× unzstd.** It's the real CPU cost, as expected.
-- Recent ledgers are busy (~350 txs). Older Soroban-era ledgers are smaller and decode faster.
+- Recent ledgers are busy (~350 txs). Older Soroban-era ledgers are probably smaller and faster to decode. Not measured yet.
 
 ## Code
 
-- Reads `<ledger>` and optional `[count]` from the command line.
-- Connects to `PUBNET_URL`.
-- For each ledger: `fetch_compressed` → `decompress` → `parse`, timing each with `Instant`.
+- Reads `<ledger>` and optional `[count]` from the command line. `count` must be at least 1.
+- Connects to `PUBNET_URL` with `PUBNET_PASSPHRASE`.
+- For each ledger: `fetch_compressed` → `decompress` → `decode_xdr`, timing each with `Instant`.
 - Prints one line per ledger, then totals and ledgers/sec per stage.
 
 Prev: [datalake.md](datalake.md)

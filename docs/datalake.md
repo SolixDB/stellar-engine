@@ -3,7 +3,7 @@
 Downloads ledgers from the data lake over HTTPS.
 
 ```
-DataLake::connect(PUBNET_URL)       reads .config.json
+DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE)   reads .config.json
   └── fetch_batch(65473815)
         ├── object_key               FC18F9FF--…/FC18F2E8--65473815.xdr.zst
         ├── fetch_compressed         GET → 77 KB
@@ -14,9 +14,13 @@ DataLake::connect(PUBNET_URL)       reads .config.json
 `PUBNET_URL` is the public pubnet data lake on AWS:
 `https://aws-public-blockchain.s3.us-east-2.amazonaws.com/v1.1/stellar/ledgers/pubnet`
 
+`PUBNET_PASSPHRASE` is pubnet's network passphrase: `Public Global Stellar Network ; September 2015`
+
 ## Functions
 
-**`connect(base_url)`**: downloads and validates `.config.json`. Every other call uses that config, so a `DataLake` always knows its layout.
+**`connect(base_url, network_passphrase)`**: downloads and validates `.config.json`. Fails with `WrongNetwork` if the lake is for a different network. Every other call uses that config, so a `DataLake` always knows its layout.
+
+Every request times out after 30 s, so a stuck download fails instead of hanging forever.
 
 **`config()`**: the parsed config.
 

@@ -14,15 +14,15 @@ Every data lake has a `.config.json` that says how its files are laid out.
 
 | Field | Means |
 |---|---|
-| `network_passphrase` | Which network (pubnet, testnet). Needed later to compute transaction hashes |
+| `network_passphrase` | Which network (pubnet, testnet). Must match the one you asked for. Needed later to compute transaction hashes |
 | `version` | Layout version |
-| `compression` | Always `zstd` |
+| `compression` | Must be `zstd` |
 | `ledgers_per_batch` | Ledgers per file (1 on pubnet) |
 | `batches_per_partition` | Files per folder (64,000) |
 
 ## Functions
 
-**`from_json`**: parse + validate. The only way to make a config.
+**`from_json(bytes, network_passphrase)`**: parse + validate. The only way to make a config.
 
 **`ledgers_per_partition`**: ledgers per folder = 1 × 64,000. Used to find a ledger's folder:
 
@@ -31,6 +31,7 @@ Every data lake has a `.config.json` that says how its files are laid out.
 ```
 
 **`validate`**: rejects configs that would break later:
+- passphrase isn't the expected network → `WrongNetwork`
 - compression isn't `zstd`
 - a size is `0` (we divide by it)
 - folder size overflows `u32`

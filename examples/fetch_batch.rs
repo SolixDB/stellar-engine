@@ -1,7 +1,10 @@
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result};
-use stellar_engine::{DataLake, PUBNET_URL, decompress, ledger_sequence, parse, transaction_count};
+use anyhow::{Context, Result, ensure};
+use stellar_engine::{
+    DataLake, PUBNET_PASSPHRASE, PUBNET_URL, decode_xdr, decompress, ledger_sequence,
+    transaction_count,
+};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -11,8 +14,9 @@ async fn main() -> Result<()> {
         .context("usage: fetch_batch <ledger> [count]")?
         .parse()?;
     let count: u32 = args.next().map(|c| c.parse()).transpose()?.unwrap_or(1);
+    ensure!(count > 0, "count must be at least 1");
 
-    let lake = DataLake::connect(PUBNET_URL).await?;
+    let lake = DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE).await?;
     let step = lake.config().ledgers_per_batch;
 
     println!(
@@ -20,7 +24,7 @@ async fn main() -> Result<()> {
         "ledger", "txs", "zst KB", "fetch", "unzstd", "parse"
     );
 
-    let (mut fetch, mut unzstd, mut decode) = (Duration::ZERO, Duration::ZERO, Duration::ZERO);
+    let (mut fetch, mut unzstd, mut parse) = (Duration::ZERO, Duration::ZERO, Duration::ZERO);
     let (mut ledgers, mut txs) = (0usize, 0usize);
 
     for ledger in (start..start.saturating_add(count)).step_by(step as usize) {
@@ -33,7 +37,7 @@ async fn main() -> Result<()> {
         let t_unzstd = t.elapsed();
 
         let t = Instant::now();
-        let batch = parse(&xdr)?;
+        let batch = decode_xdr(&xdr)?;
         let t_parse = t.elapsed();
 
         for meta in batch.ledger_close_metas.iter() {
@@ -52,7 +56,7 @@ async fn main() -> Result<()> {
 
         fetch += t_fetch;
         unzstd += t_unzstd;
-        decode += t_parse;
+        parse += t_parse;
     }
 
     let rate = |d: Duration| ledgers as f64 / d.as_secs_f64();
@@ -65,8 +69,8 @@ async fn main() -> Result<()> {
     );
     println!(
         "unzstd + parse  {:>9.2?}  {:>8.1} ledgers/sec",
-        unzstd + decode,
-        rate(unzstd + decode)
+        unzstd + parse,
+        rate(unzstd + parse)
     );
     Ok(())
 }

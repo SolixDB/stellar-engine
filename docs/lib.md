@@ -10,8 +10,8 @@ pub mod error;
 pub mod layout;
 
 pub use config::DataLakeConfig;
-pub use datalake::{DataLake, PUBNET_URL};
-pub use decode::{decode_batch, decompress, ledger_sequence, parse, transaction_count};
+pub use datalake::{DataLake, PUBNET_PASSPHRASE, PUBNET_URL};
+pub use decode::{decode_batch, decode_xdr, decompress, ledger_sequence, transaction_count};
 pub use error::{Error, Result};
 pub use layout::{batch_range, object_key};
 ```

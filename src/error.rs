@@ -2,23 +2,26 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum Error {
-    #[error("http request failed: {0}")]
+    #[error("http request failed")]
     Http(#[from] reqwest::Error),
 
     #[error("object not found in data lake: {key}")]
     NotFound { key: String },
 
-    #[error("zstd decompression failed: {0}")]
+    #[error("zstd decompression failed")]
     Decompress(#[source] std::io::Error),
 
-    #[error("xdr decode failed: {0}")]
+    #[error("xdr decode failed")]
     Xdr(#[from] stellar_xdr::Error),
 
-    #[error("failed to parse data lake config: {0}")]
+    #[error("failed to parse data lake config")]
     ConfigParse(#[from] serde_json::Error),
 
     #[error("invalid data lake config: {0}")]
     InvalidConfig(String),
+
+    #[error("data lake is for {got:?}, expected {expected:?}")]
+    WrongNetwork { expected: String, got: String },
 
     #[error("{key} holds ledgers {got:?}, expected {expected:?}")]
     UnexpectedBatch {
@@ -27,7 +30,7 @@ pub enum Error {
         got: (u32, u32),
     },
 
-    #[error("decode task failed: {0}")]
+    #[error("decode task failed")]
     Task(#[from] tokio::task::JoinError),
 }
 

@@ -2,10 +2,10 @@
 
 Replay every Stellar ledger since Soroban launched (Feb 2024), then keep up with new ledgers live.
 
-- Reads ledgers from the public data lake
-- Replays ledger ranges in parallel
-- Resumes from a checkpoint
-- Follows new ledgers as they close
+- [x] Reads ledgers from the public data lake
+- [ ] Replays ledger ranges in parallel
+- [ ] Resumes from a checkpoint
+- [ ] Follows new ledgers as they close
 
 ## Structure
 

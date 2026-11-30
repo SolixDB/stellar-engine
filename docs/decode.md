@@ -30,11 +30,11 @@ The versions hold the same fields we need, so the helpers just `match` on all th
 
 ## Functions
 
-**`decode_batch(compressed)`**: `decompress` then `parse`. No network, no async. Decoding is the slow part of replay, so it stays a plain function that can run on many threads later.
+**`decode_batch(compressed)`**: `decompress` then `decode_xdr`. No network, no async. Decoding is the slow part of replay, so it stays a plain function that can run on many threads later.
 
 **`decompress(compressed)`**: zstd → XDR bytes. Bad zstd → `Error::Decompress`.
 
-**`parse(xdr)`**: XDR bytes → `LedgerCloseMetaBatch`. Bad XDR → `Error::Xdr`.
+**`decode_xdr(xdr)`**: XDR bytes → `LedgerCloseMetaBatch`. Bad XDR → `Error::Xdr`. Nesting is capped at 500 levels, so a malicious file can't overflow the stack.
 
 The two are separate so each can be timed (see [fetch_batch.md](fetch_batch.md)).
 

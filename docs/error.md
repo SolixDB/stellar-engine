@@ -4,14 +4,17 @@ The engine downloads a file, decompresses it and decodes it. Each error is one w
 
 | Error | Means |
 |---|---|
-| `Http` | Download failed (network, timeout) |
+| `Http` | Download failed (network, or no answer in 30 s) |
 | `NotFound { key }` | No file for that ledger. Usually it isn't uploaded yet, so wait and retry |
 | `Decompress` | File isn't valid zstd (corrupt or cut short) |
 | `Xdr` | Bytes don't match the schema. Usually a new Stellar protocol: upgrade `stellar-xdr` |
 | `ConfigParse` | `.config.json` isn't valid JSON |
 | `InvalidConfig` | `.config.json` has values we can't use |
+| `WrongNetwork` | The data lake is for another network (e.g. testnet instead of pubnet) |
 | `UnexpectedBatch` | Downloaded file holds different ledgers than asked for |
 | `Task` | The decode thread crashed |
+
+Errors that wrap another error don't repeat it in their message. `anyhow` prints the cause on its own line.
 
 `Result<T>` is short for `Result<T, Error>`.
 

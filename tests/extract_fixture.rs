@@ -1,9 +1,11 @@
 use stellar_engine::{
-    Error, Operation, PUBNET_PASSPHRASE, Transaction, decode_batch, extract_ledger,
+    Error, Operation, PUBNET_PASSPHRASE, Transaction, decode_batch, extract_events, extract_ledger,
     extract_operations, extract_transactions, match_envelopes, network_id,
 };
+use stellar_xdr::LedgerCloseMeta;
 
 const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
+const EARLY_FIXTURE: &[u8] = include_bytes!("../fixtures/FCF8DA7F--50800000.xdr.zst");
 
 #[test]
 fn extracts_ledger_header() {
@@ -123,4 +125,82 @@ fn successful_transactions_have_operation_results() {
     let successful = |o: &&Operation| txs[o.transaction_index as usize - 1].successful;
     assert!(ops.iter().filter(successful).all(|o| o.result.is_some()));
     assert_eq!(ops.iter().filter(successful).count(), 274);
+}
+
+#[test]
+fn contract_events_have_contract_ids() {
+    let batch = decode_batch(FIXTURE).unwrap();
+    let events = extract_events(&batch.ledger_close_metas[0]).unwrap();
+    assert_eq!(events.len(), 310);
+    assert!(events.iter().all(|e| e.contract_id.is_some()));
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| e.operation_index.is_none())
+            .count(),
+        158
+    );
+}
+
+#[test]
+fn event_operation_indexes_are_in_range() {
+    let batch = decode_batch(FIXTURE).unwrap();
+    let meta = &batch.ledger_close_metas[0];
+    let ops = extract_operations(meta, network_id(PUBNET_PASSPHRASE)).unwrap();
+    let events = extract_events(meta).unwrap();
+    for event in &events {
+        if let Some(index) = event.operation_index {
+            assert!(
+                ops.iter()
+                    .any(|o| o.transaction_index == event.transaction_index && o.index == index)
+            );
+        }
+    }
+}
+
+#[test]
+fn contract_calls_have_return_values() {
+    let batch = decode_batch(FIXTURE).unwrap();
+    let ops =
+        extract_operations(&batch.ledger_close_metas[0], network_id(PUBNET_PASSPHRASE)).unwrap();
+    let calls: Vec<_> = ops
+        .iter()
+        .filter(|o| o.kind == "InvokeHostFunction")
+        .collect();
+    assert_eq!(calls.len(), 4);
+    assert!(calls.iter().all(|o| o.return_value.is_some()));
+    assert_eq!(calls[0].return_value.as_deref(), Some("\"void\""));
+    assert!(
+        ops.iter()
+            .filter(|o| o.kind != "InvokeHostFunction")
+            .all(|o| o.return_value.is_none())
+    );
+}
+
+#[test]
+fn early_soroban_ledger_extracts_with_events() {
+    let batch = decode_batch(EARLY_FIXTURE).unwrap();
+    let meta = &batch.ledger_close_metas[0];
+    let network = network_id(PUBNET_PASSPHRASE);
+    assert!(matches!(meta, LedgerCloseMeta::V1(_)));
+    assert_eq!(extract_ledger(meta).protocol_version, 20);
+
+    let txs = extract_transactions(meta, network).unwrap();
+    let ops = extract_operations(meta, network).unwrap();
+    let events = extract_events(meta).unwrap();
+    assert_eq!(txs.len(), 444);
+    assert_eq!(ops.len(), 982);
+    assert_eq!(events.len(), 1033);
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| e.operation_index.is_none())
+            .count(),
+        445
+    );
+    assert!(events.iter().all(|e| e.contract_id.is_some()));
+
+    let call = ops.iter().find(|o| o.kind == "InvokeHostFunction").unwrap();
+    assert_eq!(call.transaction_index, 444);
+    assert_eq!(call.return_value.as_deref(), Some("\"void\""));
 }

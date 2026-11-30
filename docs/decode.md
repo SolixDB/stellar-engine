@@ -23,7 +23,7 @@ LedgerCloseMetaBatch
 | Version | When |
 |---|---|
 | V0 | Before Soroban |
-| V1 | Soroban (protocol 20) |
+| V1 | Soroban (protocol 20). The early fixture is V1 |
 | V2 | Now. The fixture is V2 (protocol 29) |
 
 The versions hold the same fields we need, so the helpers just `match` on all three.

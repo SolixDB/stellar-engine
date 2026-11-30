@@ -7,6 +7,7 @@ LedgerCloseMeta (V0 | V1 | V2)  →  Ledger
                                 →  envelope for each result
                                 →  Transaction for each result
                                 →  Operation for each operation
+                                →  Event for each contract event
 ```
 
 ## Ledger
@@ -52,6 +53,7 @@ Result codes in the fixture:
 | `kind` | Operation type, e.g. `Payment`, `ManageSellOffer` |
 | `body` | The operation body as JSON |
 | `result` | The operation's result as JSON, or none |
+| `return_value` | What the contract call returned, as JSON. Only for `InvokeHostFunction` |
 
 Fee bumps: operations and results come from the inner transaction.
 
@@ -64,6 +66,38 @@ Example (fixture, transaction 1):
 | `kind` | `Payment` |
 | `body` | `{"payment":{"destination":"GDPQ…","asset":{"credit_alphanum4":{"asset_code":"EOS",…}},"amount":"20031250000000"}}` |
 | `result` | `{"op_inner":{"payment":"no_trust"}}` |
+
+## Event
+
+| Field | From |
+|---|---|
+| `transaction_index` | `index` of its `Transaction` |
+| `operation_index` | Operation that emitted it. None for fee events |
+| `contract_id` | Contract that emitted it, as `C…` |
+| `kind` | `Contract` or `System` |
+| `topics` | Each topic as JSON |
+| `data` | The event data as JSON |
+
+Diagnostic events (debug output) are skipped.
+
+Where events live in `TransactionMeta`:
+
+| Protocol | Meta | Events |
+|---|---|---|
+| Before 23 | V3 | `soroban_meta.events`, one list per transaction. Soroban transactions have one operation, so `operation_index` is 1 |
+| 23 on | V4 | `operations[].events`, per operation, plus `events` for fees (charge and refund) |
+
+From protocol 23, classic operations emit events too, e.g. a payment emits a `transfer` event from the asset's contract.
+
+**The data lake is all V4.** Its files were rebuilt with a newer Stellar Core, so even protocol 19–22 ledgers have V4 meta, classic events and fee events. The V3 path only matters for other sources, and only a unit test covers it.
+
+Fixture example (transaction 8, a payment):
+
+| Field | Value |
+|---|---|
+| `contract_id` | `CAS3J7GY…VH34XOWMA` (native XLM) |
+| `topics` | `{"symbol":"transfer"}`, `{"address":"GAVN…"}`, `{"address":"GAZE…"}`, `{"string":"native"}` |
+| `data` | `{"i128":"10100000"}` |
 
 ## Matching transactions to results
 
@@ -88,11 +122,18 @@ Transaction hash = SHA-256 of (network id + transaction). Network id = SHA-256 o
 
 **`extract_operations(meta, network_id)`**: every operation of every transaction, in order.
 
+**`extract_events(meta)`**: every non-diagnostic contract event, in order.
+
 **`match_envelopes(meta, network_id)`**: returns one envelope per entry of `tx_processing`, in the same order. A result with no envelope gives `MissingEnvelope`.
 
 ## Tests
 
-In `tests/extract_fixture.rs`, using the real file in `fixtures/`.
+In `tests/extract_fixture.rs`, using the real files in `fixtures/`:
+
+| Fixture | Ledger | Protocol | Meta |
+|---|---|---|---|
+| `FC18F2E8--65473815.xdr.zst` | 65473815 (Nov 2026) | 29 | V2 |
+| `FCF8DA7F--50800000.xdr.zst` | 50800000 (Mar 2024, early Soroban) | 20 | V1 |
 
 | Test | Checks |
 |---|---|
@@ -104,7 +145,16 @@ In `tests/extract_fixture.rs`, using the real file in `fixtures/`.
 | `operation_counts_add_up` | 417 operations, counts per kind, indexes run 1, 2, 3… per transaction |
 | `operation_source_falls_back_to_transaction` | Tx 1 uses the transaction's source, tx 6 its own |
 | `successful_transactions_have_operation_results` | All 274 operations of successful transactions have a result |
+| `contract_events_have_contract_ids` | 310 events (152 from operations, 158 fee), all with a contract ID |
+| `event_operation_indexes_are_in_range` | Every `operation_index` points at a real operation |
+| `contract_calls_have_return_values` | All 4 `InvokeHostFunction` have a return value, nothing else does |
+| `early_soroban_ledger_extracts_with_events` | Early fixture: 444 txs, 982 operations, 1033 events (445 fee), the one contract call returns `void` |
 
-Unit test in `src/extract.rs`: `muxed_account_becomes_base_address` (no muxed accounts in the fixture).
+Unit tests in `src/extract.rs`, for cases the fixture doesn't have:
+
+| Test | Checks |
+|---|---|
+| `muxed_account_becomes_base_address` | `M…` becomes `G…` |
+| `reads_events_before_protocol_23` | V3 events get `operation_index` 1 |
 
 Prev: [decode.md](decode.md) · Next: [datalake.md](datalake.md)

@@ -10,7 +10,7 @@ pub use datalake::{DataLake, PUBNET_PASSPHRASE, PUBNET_URL};
 pub use decode::{decode_batch, decode_xdr, decompress, ledger_sequence, transaction_count};
 pub use error::{Error, Result};
 pub use extract::{
-    Ledger, Operation, Transaction, extract_ledger, extract_operations, extract_transactions,
-    match_envelopes, network_id,
+    Event, Ledger, Operation, Transaction, extract_events, extract_ledger, extract_operations,
+    extract_transactions, match_envelopes, network_id,
 };
 pub use layout::{batch_range, object_key};

@@ -48,6 +48,7 @@ cargo test -- --ignored
 |---|---|
 | `reads_pubnet_config` | Pubnet config: 1 ledger per file, 64,000 per folder |
 | `downloads_fixture_bytes` | Downloaded bytes equal `fixtures/` exactly |
+| `downloads_early_fixture_bytes` | Same for the early fixture, ledger 50800000 |
 | `fetches_and_decodes_batch` | Ledger 65473815, 154 transactions |
 | `missing_ledger_is_not_found` | Ledger 0 isn't in the lake → `NotFound` |
 

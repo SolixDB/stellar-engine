@@ -21,7 +21,7 @@ src/
 examples/         fetch_batch: time a real fetch
 tests/            fixture + live pubnet tests
 docs/             one .md per src file
-fixtures/         one real pubnet ledger
+fixtures/         two real pubnet ledgers (protocol 29 and 20)
 ```
 
 ## Docs

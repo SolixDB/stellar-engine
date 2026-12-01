@@ -34,17 +34,13 @@ pub async fn replay<E: From<Error>>(
         .buffered(concurrency.max(1));
 
     while let Some(batch) = batches.try_next().await? {
-        let mut last = None;
         for meta in batch.ledger_close_metas.into_vec() {
             let seq = ledger_sequence(&meta);
             if seq < start || seq > end {
                 continue;
             }
             handler(meta).await?;
-            last = Some(seq);
-        }
-        if let Some(last) = last {
-            checkpoint::save(checkpoint, last)?;
+            checkpoint::save(checkpoint, seq)?;
         }
     }
     Ok(())

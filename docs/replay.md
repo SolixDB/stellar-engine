@@ -44,4 +44,19 @@ The first error stops the replay. The checkpoint still holds the last ledger who
 
 The handler picks the error type `E`; it only needs `From<stellar_engine::Error>`. `anyhow::Error` works.
 
+## Tests
+
+In `tests/replay_live.rs`. They need the network, so they're skipped by default:
+
+```bash
+cargo test -- --ignored
+```
+
+| Test | Checks |
+|---|---|
+| `replays_in_order_and_saves_checkpoint` | 65473815–65473819 arrive in order; checkpoint ends at 65473819 |
+| `resumes_after_checkpoint` | Checkpoint at 65473816 → only 65473817 and 65473818 are handled |
+| `done_range_does_nothing` | Checkpoint at the end → handler never called |
+| `rerun_after_crash_resumes_at_crashed_ledger` | Handler fails at 65473817 → checkpoint stays at 65473816; rerun handles 65473817–65473819 |
+
 Prev: [checkpoint.md](checkpoint.md)

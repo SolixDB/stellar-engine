@@ -29,4 +29,17 @@ Whitespace around the number is ignored.
 
 A rename is all-or-nothing, so a crash mid-save leaves the old checkpoint, never a half-written one. Fails with `CheckpointWrite`.
 
+## Tests
+
+| Test | Checks |
+|---|---|
+| `missing_file_is_none` | No file → `None` |
+| `reads_ledger` | `65473815\n` → `Some(65473815)` |
+| `rejects_garbage` | Not a number → `InvalidCheckpoint` |
+| `load_dir_fails` | Path is a folder → `CheckpointRead` |
+| `save_then_load` | What's saved loads back |
+| `save_overwrites` | A new save replaces the old one |
+| `save_leaves_no_temp_file` | `checkpoint.tmp` is gone after saving |
+| `save_into_missing_dir_fails` | Folder doesn't exist → `CheckpointWrite` |
+
 Prev: [fetch_batch.md](fetch_batch.md) · Next: [replay.md](replay.md)

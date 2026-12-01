@@ -10,6 +10,7 @@ pub mod decode;
 pub mod error;
 pub mod extract;
 pub mod layout;
+pub mod replay;
 
 pub use config::DataLakeConfig;
 pub use datalake::{DataLake, PUBNET_PASSPHRASE, PUBNET_URL};
@@ -20,6 +21,7 @@ pub use extract::{
     extract_transactions, match_envelopes, network_id,
 };
 pub use layout::{batch_range, object_key};
+pub use replay::replay;
 ```
 
 Next: [error.md](error.md)

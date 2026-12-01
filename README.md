@@ -3,8 +3,8 @@
 Replay every Stellar ledger since Soroban launched (Feb 2024), then keep up with new ledgers live.
 
 - [x] Reads ledgers from the public data lake
-- [ ] Replays ledger ranges in parallel
-- [ ] Resumes from a checkpoint
+- [x] Replays ledger ranges in parallel
+- [x] Resumes from a checkpoint
 - [ ] Follows new ledgers as they close
 
 ## Structure
@@ -18,7 +18,8 @@ src/
 ├── decode.rs     file → ledgers
 ├── extract.rs    ledgers → plain structs
 ├── datalake.rs   downloads from S3
-└── checkpoint.rs last finished ledger
+├── checkpoint.rs last finished ledger
+└── replay.rs     range → handler, in order
 examples/         fetch_batch: time a real fetch
 tests/            fixture + live pubnet tests
 docs/             one .md per src file

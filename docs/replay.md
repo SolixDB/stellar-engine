@@ -1,0 +1,47 @@
+# replay.rs
+
+Downloads a range of ledgers in parallel, hands them to your handler in order, and saves a checkpoint as it goes.
+
+```rust
+replay(&lake, 50457424..=50457500, 64, Path::new("checkpoint"), async |meta| {
+    let events = extract_events(&meta)?;
+    // store them
+    Ok::<_, Error>(())
+})
+.await?;
+```
+
+## Arguments
+
+| Arg | What |
+|---|---|
+| `lake` | a connected `DataLake` |
+| `start..=end` | ledgers to replay, both ends included |
+| `concurrency` | downloads in flight at once (0 counts as 1) |
+| `checkpoint` | path of the checkpoint file |
+| `handler` | `async` closure called once per ledger with its `LedgerCloseMeta` |
+
+## Steps
+
+| Step | What |
+|---|---|
+| 1 | `checkpoint::load`: if it holds `n`, start at `n + 1` |
+| 2 | checkpoint already at or past `end` → return, nothing to do |
+| 3 | download up to `concurrency` batches at once |
+| 4 | call `handler` for each ledger, in ledger order, one at a time |
+| 5 | after each batch, `checkpoint::save` the last ledger handled |
+
+Downloads run in parallel, but the handler never does: ledger `n + 1` is only handled after ledger `n` returns `Ok`.
+
+## Errors
+
+The first error stops the replay. The checkpoint still holds the last batch that fully finished, so running again resumes there.
+
+| Error from | Returned as |
+|---|---|
+| download, decode, checkpoint | `Error`, converted into your `E` |
+| `handler` | your `E` as-is |
+
+The handler picks the error type `E`; it only needs `From<stellar_engine::Error>`. `anyhow::Error` works.
+
+Prev: [checkpoint.md](checkpoint.md)

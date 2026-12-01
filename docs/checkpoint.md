@@ -29,4 +29,4 @@ Whitespace around the number is ignored.
 
 A rename is all-or-nothing, so a crash mid-save leaves the old checkpoint, never a half-written one. Fails with `CheckpointWrite`.
 
-Prev: [fetch_batch.md](fetch_batch.md)
+Prev: [fetch_batch.md](fetch_batch.md) · Next: [replay.md](replay.md)

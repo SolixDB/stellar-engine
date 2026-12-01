@@ -45,6 +45,13 @@ pub enum Error {
         source: std::io::Error,
     },
 
+    #[error("failed to write checkpoint {path:?}")]
+    CheckpointWrite {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
     #[error("checkpoint {path:?} holds {contents:?}, expected a ledger number")]
     InvalidCheckpoint { path: PathBuf, contents: String },
 

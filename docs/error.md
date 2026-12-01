@@ -14,6 +14,9 @@ The engine downloads a file, decompresses it and decodes it. Each error is one w
 | `UnexpectedBatch` | Downloaded file holds different ledgers than asked for |
 | `MissingEnvelope { ledger, hash }` | A result has no matching transaction. Usually the wrong network passphrase |
 | `Serialize` | Couldn't turn an operation into JSON |
+| `CheckpointRead` | Checkpoint file exists but can't be read |
+| `CheckpointWrite` | Couldn't write or rename the checkpoint file |
+| `InvalidCheckpoint` | Checkpoint file doesn't hold a ledger number |
 | `Task` | The decode thread crashed |
 
 Errors that wrap another error don't repeat it in their message. `anyhow` prints the cause on its own line.

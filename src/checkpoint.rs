@@ -24,6 +24,17 @@ pub fn load(path: &Path) -> Result<Option<u32>> {
     Ok(Some(ledger))
 }
 
+pub fn save(path: &Path, ledger: u32) -> Result<()> {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let write_error = |source| Error::CheckpointWrite {
+        path: path.into(),
+        source,
+    };
+    std::fs::write(&tmp, format!("{ledger}\n")).map_err(write_error)?;
+    std::fs::rename(&tmp, path).map_err(write_error)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,5 +66,28 @@ mod tests {
     fn rejects_garbage() {
         let path = temp_file("garbage", Some("not a ledger"));
         assert!(matches!(load(&path), Err(Error::InvalidCheckpoint { .. })));
+    }
+
+    #[test]
+    fn save_then_load() {
+        let path = temp_file("save", None);
+        save(&path, 65473815).unwrap();
+        assert_eq!(load(&path).unwrap(), Some(65473815));
+    }
+
+    #[test]
+    fn save_overwrites() {
+        let path = temp_file("overwrite", Some("1\n"));
+        save(&path, 2).unwrap();
+        assert_eq!(load(&path).unwrap(), Some(2));
+    }
+
+    #[test]
+    fn save_leaves_no_temp_file() {
+        let path = temp_file("no-temp", None);
+        save(&path, 7).unwrap();
+        let mut tmp = path.into_os_string();
+        tmp.push(".tmp");
+        assert!(!PathBuf::from(tmp).exists());
     }
 }

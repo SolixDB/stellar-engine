@@ -17,7 +17,8 @@ src/
 ├── layout.rs     ledger → file path
 ├── decode.rs     file → ledgers
 ├── extract.rs    ledgers → plain structs
-└── datalake.rs   downloads from S3
+├── datalake.rs   downloads from S3
+└── checkpoint.rs last finished ledger
 examples/         fetch_batch: time a real fetch
 tests/            fixture + live pubnet tests
 docs/             one .md per src file

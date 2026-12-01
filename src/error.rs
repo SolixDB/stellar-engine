@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -35,6 +37,16 @@ pub enum Error {
 
     #[error("failed to serialize to json")]
     Serialize(#[source] serde_json::Error),
+
+    #[error("failed to read checkpoint {path:?}")]
+    CheckpointRead {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("checkpoint {path:?} holds {contents:?}, expected a ledger number")]
+    InvalidCheckpoint { path: PathBuf, contents: String },
 
     #[error("decode task failed")]
     Task(#[from] tokio::task::JoinError),

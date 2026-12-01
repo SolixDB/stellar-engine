@@ -45,4 +45,4 @@ First run: 20 recent ledgers, one at a time, one CPU core, a laptop → S3 us-ea
 - For each ledger: `fetch_compressed` → `decompress` → `decode_xdr` → `extract_events`, timing each with `Instant`.
 - Prints one line per ledger, then totals and ledgers/sec per stage.
 
-Prev: [datalake.md](datalake.md)
+Prev: [datalake.md](datalake.md) · Next: [checkpoint.md](checkpoint.md)

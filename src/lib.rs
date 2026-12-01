@@ -1,3 +1,4 @@
+pub mod checkpoint;
 pub mod config;
 pub mod datalake;
 pub mod decode;

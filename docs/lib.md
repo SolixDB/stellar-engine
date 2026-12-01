@@ -3,6 +3,7 @@
 Exports the modules so users can write `stellar_engine::DataLakeConfig`.
 
 ```rust
+pub mod checkpoint;
 pub mod config;
 pub mod datalake;
 pub mod decode;

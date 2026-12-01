@@ -21,6 +21,7 @@ src/
 ├── checkpoint.rs last finished ledger
 └── replay.rs     range → handler, in order
 examples/         fetch_batch: time a real fetch
+                  replay: replay a range, resume after Ctrl+C
 tests/            fixture + live pubnet tests
 docs/             one .md per src file
 fixtures/         two real pubnet ledgers (protocol 29 and 20)
@@ -37,4 +38,5 @@ cargo test                # offline
 cargo test -- --ignored   # against pubnet
 
 cargo run --release --example fetch_batch -- 65474600 20
+cargo run --release --example replay -- 65473815 65474314 32
 ```

@@ -59,4 +59,4 @@ cargo test -- --ignored
 | `done_range_does_nothing` | Checkpoint at the end → handler never called |
 | `rerun_after_crash_resumes_at_crashed_ledger` | Handler fails at 65473817 → checkpoint stays at 65473816; rerun handles 65473817–65473819 |
 
-Prev: [checkpoint.md](checkpoint.md)
+Prev: [checkpoint.md](checkpoint.md) · Next: [replay_example.md](replay_example.md)

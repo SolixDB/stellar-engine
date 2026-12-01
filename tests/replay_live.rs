@@ -63,3 +63,49 @@ async fn done_range_does_nothing() {
     .unwrap();
     assert_eq!(calls, 0);
 }
+
+#[derive(Debug)]
+#[allow(dead_code)]
+enum Crash {
+    Engine(Error),
+    At(u32),
+}
+
+impl From<Error> for Crash {
+    fn from(e: Error) -> Self {
+        Crash::Engine(e)
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs network"]
+async fn rerun_after_crash_resumes_at_crashed_ledger() {
+    let lake = DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE)
+        .await
+        .unwrap();
+    let path = temp_checkpoint("crash");
+
+    let mut first = Vec::new();
+    let result = replay(&lake, 65473815..=65473819, 3, &path, async |meta| {
+        let seq = ledger_sequence(&meta);
+        if seq == 65473817 {
+            return Err(Crash::At(seq));
+        }
+        first.push(seq);
+        Ok(())
+    })
+    .await;
+    assert!(matches!(result, Err(Crash::At(65473817))));
+    assert_eq!(first, vec![65473815, 65473816]);
+    assert_eq!(checkpoint::load(&path).unwrap(), Some(65473816));
+
+    let mut second = Vec::new();
+    replay(&lake, 65473815..=65473819, 3, &path, async |meta| {
+        second.push(ledger_sequence(&meta));
+        Ok::<_, Error>(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(second, vec![65473817, 65473818, 65473819]);
+    assert_eq!(checkpoint::load(&path).unwrap(), Some(65473819));
+}

@@ -90,4 +90,17 @@ mod tests {
         tmp.push(".tmp");
         assert!(!PathBuf::from(tmp).exists());
     }
+
+    #[test]
+    fn save_into_missing_dir_fails() {
+        let path = temp_file("no-dir", None).join("checkpoint");
+        assert!(matches!(save(&path, 7), Err(Error::CheckpointWrite { .. })));
+    }
+
+    #[test]
+    fn load_dir_fails() {
+        let path = temp_file("dir", None);
+        let _ = std::fs::create_dir(&path);
+        assert!(matches!(load(&path), Err(Error::CheckpointRead { .. })));
+    }
 }

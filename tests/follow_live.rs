@@ -15,7 +15,7 @@ async fn follow_until(path: &Path, start: u32, last: u32) -> Vec<u32> {
         .await
         .unwrap();
     let mut seen = Vec::new();
-    let result = follow(&lake, start, path, async |meta| {
+    let result = follow(&lake, start, 4, path, async |meta| {
         let seq = ledger_sequence(&meta);
         seen.push(seq);
         anyhow::ensure!(seq < last, "stop");

@@ -1,18 +1,21 @@
 use std::path::Path;
 use std::time::Duration;
 
-use stellar_xdr::LedgerCloseMeta;
+use futures_util::{StreamExt, stream};
+use stellar_xdr::{LedgerCloseMeta, LedgerCloseMetaBatch};
 
 use crate::checkpoint;
 use crate::datalake::DataLake;
 use crate::decode::ledger_sequence;
 use crate::error::Error;
+use crate::layout::batch_range;
 
 const POLL_INTERVAL: Duration = Duration::from_secs(5);
 
 pub async fn follow<E: From<Error>>(
     lake: &DataLake,
     start: u32,
+    concurrency: usize,
     checkpoint: &Path,
     mut handler: impl AsyncFnMut(LedgerCloseMeta) -> Result<(), E>,
 ) -> Result<(), E> {
@@ -20,6 +23,22 @@ pub async fn follow<E: From<Error>>(
         Some(done) => done + 1,
         None => start,
     };
+
+    let first_batch = batch_range(lake.config(), next).0;
+    let step = lake.config().ledgers_per_batch as usize;
+    let mut batches = stream::iter((first_batch..).step_by(step))
+        .map(|ledger| lake.fetch_batch(ledger))
+        .buffered(concurrency.max(1));
+    while let Some(result) = batches.next().await {
+        let batch = match result {
+            Ok(batch) => batch,
+            Err(Error::NotFound { .. }) => break,
+            Err(e) => return Err(e.into()),
+        };
+        next = handle(batch, next, checkpoint, &mut handler).await?;
+    }
+    drop(batches);
+
     loop {
         let batch = match lake.fetch_batch(next).await {
             Ok(batch) => batch,
@@ -29,16 +48,25 @@ pub async fn follow<E: From<Error>>(
             }
             Err(e) => return Err(e.into()),
         };
-        for meta in batch.ledger_close_metas.into_vec() {
-            let seq = ledger_sequence(&meta);
-            if seq < next {
-                continue;
-            }
-            handler(meta).await?;
-            checkpoint::save(checkpoint, seq)?;
-        }
-        next = batch.end_sequence + 1;
+        next = handle(batch, next, checkpoint, &mut handler).await?;
     }
+}
+
+async fn handle<E: From<Error>>(
+    batch: LedgerCloseMetaBatch,
+    next: u32,
+    checkpoint: &Path,
+    handler: &mut impl AsyncFnMut(LedgerCloseMeta) -> Result<(), E>,
+) -> Result<u32, E> {
+    for meta in batch.ledger_close_metas.into_vec() {
+        let seq = ledger_sequence(&meta);
+        if seq < next {
+            continue;
+        }
+        handler(meta).await?;
+        checkpoint::save(checkpoint, seq)?;
+    }
+    Ok(batch.end_sequence + 1)
 }
 
 #[cfg(test)]
@@ -52,7 +80,7 @@ mod tests {
     const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
 
     #[tokio::test]
-    async fn waits_on_not_found_then_handles_ledger() {
+    async fn switches_to_tip_on_not_found_then_waits() {
         let path =
             std::env::temp_dir().join(format!("stellar-engine-{}-follow-wait", std::process::id()));
         checkpoint::save(&path, 65473814).unwrap();
@@ -60,13 +88,14 @@ mod tests {
         let (url, server) = serve(vec![
             Reply::Body(CONFIG.as_bytes()),
             Reply::Status(404),
+            Reply::Status(404),
             Reply::Body(FIXTURE),
         ]);
         let lake = DataLake::connect(url, PUBNET_PASSPHRASE).await.unwrap();
 
         let began = Instant::now();
         let mut seen = Vec::new();
-        let result = follow(&lake, 1, &path, async |meta| {
+        let result = follow(&lake, 1, 1, &path, async |meta| {
             seen.push(ledger_sequence(&meta));
             Err::<(), _>(anyhow::anyhow!("stop"))
         })
@@ -75,7 +104,7 @@ mod tests {
         assert_eq!(result.unwrap_err().to_string(), "stop");
         assert_eq!(seen, [65473815]);
         assert!(began.elapsed() >= POLL_INTERVAL);
-        assert_eq!(server.join().unwrap(), 3);
+        assert_eq!(server.join().unwrap(), 4);
         assert_eq!(checkpoint::load(&path).unwrap(), Some(65473814));
         std::fs::remove_file(&path).unwrap();
     }

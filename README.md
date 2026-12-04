@@ -19,7 +19,8 @@ src/
 ├── extract.rs    ledgers → plain structs
 ├── datalake.rs   downloads from S3
 ├── checkpoint.rs last finished ledger
-└── replay.rs     range → handler, in order
+├── replay.rs     range → handler, in order
+└── follow.rs     tip → handler, forever
 examples/         fetch_batch: time a real fetch
                   replay: replay a range, resume after Ctrl+C
 tests/            fixture + live pubnet tests

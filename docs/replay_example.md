@@ -49,4 +49,4 @@ To start over, delete `replay.checkpoint`. The file doesn't remember which range
 - Calls `replay` with a handler that counts ledgers and transactions, printing a progress line at most once a second and after the last ledger.
 - Prints totals and ledgers/sec at the end.
 
-Prev: [replay.md](replay.md)
+Prev: [replay.md](replay.md) · Next: [follow.md](follow.md)

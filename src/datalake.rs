@@ -103,23 +103,23 @@ fn backoff(retries: u32) -> Duration {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::thread::JoinHandle;
 
     use super::*;
 
-    const CONFIG: &str = r#"{"networkPassphrase":"Public Global Stellar Network ; September 2015","version":"1.0","compression":"zstd","ledgersPerBatch":1,"batchesPerPartition":64000}"#;
+    pub(crate) const CONFIG: &str = r#"{"networkPassphrase":"Public Global Stellar Network ; September 2015","version":"1.0","compression":"zstd","ledgersPerBatch":1,"batchesPerPartition":64000}"#;
 
-    enum Reply {
+    pub(crate) enum Reply {
         Status(u16),
-        Body(&'static str),
+        Body(&'static [u8]),
         Drop,
         Hang,
     }
 
-    fn serve(replies: Vec<Reply>) -> (String, JoinHandle<usize>) {
+    pub(crate) fn serve(replies: Vec<Reply>) -> (String, JoinHandle<usize>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let handle = std::thread::spawn(move || {
@@ -129,7 +129,7 @@ mod tests {
                 let mut buf = [0; 4096];
                 let _ = stream.read(&mut buf);
                 let (code, body) = match reply {
-                    Reply::Status(code) => (code, "ok"),
+                    Reply::Status(code) => (code, &b"ok"[..]),
                     Reply::Body(body) => (200, body),
                     Reply::Drop => continue,
                     Reply::Hang => {
@@ -137,11 +137,12 @@ mod tests {
                         continue;
                     }
                 };
-                let response = format!(
-                    "HTTP/1.1 {code} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                let head = format!(
+                    "HTTP/1.1 {code} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                     body.len()
                 );
-                stream.write_all(response.as_bytes()).unwrap();
+                stream.write_all(head.as_bytes()).unwrap();
+                stream.write_all(body).unwrap();
             }
             count
         });
@@ -263,7 +264,10 @@ mod tests {
 
     #[tokio::test]
     async fn decode_error_is_not_retried() {
-        let (url, server) = serve(vec![Reply::Body(CONFIG), Reply::Body("not zstd")]);
+        let (url, server) = serve(vec![
+            Reply::Body(CONFIG.as_bytes()),
+            Reply::Body(b"not zstd"),
+        ]);
         let lake = DataLake::connect(url, PUBNET_PASSPHRASE).await.unwrap();
         let result = lake.fetch_batch(65473815).await;
         assert!(matches!(result, Err(Error::Decompress(_))));

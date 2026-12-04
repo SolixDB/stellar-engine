@@ -9,6 +9,7 @@ pub mod datalake;
 pub mod decode;
 pub mod error;
 pub mod extract;
+pub mod follow;
 pub mod layout;
 pub mod replay;
 
@@ -20,6 +21,7 @@ pub use extract::{
     Event, Ledger, Operation, Transaction, extract_events, extract_ledger, extract_operations,
     extract_transactions, match_envelopes, network_id,
 };
+pub use follow::follow;
 pub use layout::{batch_range, object_key};
 pub use replay::replay;
 ```

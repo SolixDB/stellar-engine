@@ -5,7 +5,7 @@ The engine downloads a file, decompresses it and decodes it. Each error is one w
 | Error | Means | Retried? |
 |---|---|---|
 | `Http` | Download failed: timeout (30 s), dropped connection, or an error status | timeout, connection, `5xx`: yes. `4xx`: no |
-| `NotFound { key }` | No file for that ledger. Usually it isn't uploaded yet, so try again later | no |
+| `NotFound { key }` | No file for that ledger. Usually it isn't uploaded yet, so try again later. `follow` does this itself | no |
 | `Decompress` | File isn't valid zstd (corrupt or cut short) | no |
 | `Xdr` | Bytes don't match the schema. Usually a new Stellar protocol: upgrade `stellar-xdr` | no |
 | `ConfigParse` | `.config.json` isn't valid JSON | no |

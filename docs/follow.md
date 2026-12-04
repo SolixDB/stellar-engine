@@ -55,12 +55,16 @@ Offline, in `src/follow.rs`. It waits a real 5 s:
 Live, in `tests/follow_live.rs`. They need the network, so they're skipped by default:
 
 ```bash
-cargo test -- --ignored
+cargo test --test follow_live -- --ignored
 ```
 
 | Test | Checks |
 |---|---|
 | `follows_in_order_and_saves_checkpoint` | `concurrency` 4, so all of it is catching up: 65473815–65473818 arrive in order; handler stops at 65473818 → checkpoint 65473817 |
 | `resumes_after_checkpoint` | Checkpoint at 65473816, `start` 1 → starts at 65473817 |
+| `catches_up_to_tip_and_handles_a_new_ledger` | Starts at `tip - 10`, catches up, handles `tip + 1` (not uploaded when the test started) → checkpoint `tip` |
+| `rerun_continues_without_gap_or_repeat` | First run stops at `tip - 5` → checkpoint `tip - 6`. Rerun gets `tip - 5`…`tip + 1`: no gap, nothing from the first run again |
+
+The last two find `tip` by probing the lake: double the step until `NotFound`, then binary search. They wait for real new ledgers, about 5–15 s. Each run gives up after 120 s, so a stalled lake fails the test instead of hanging it.
 
 Prev: [replay_example.md](replay_example.md)

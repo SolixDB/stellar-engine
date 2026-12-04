@@ -2,22 +2,24 @@
 
 The engine downloads a file, decompresses it and decodes it. Each error is one way that can fail.
 
-| Error | Means |
-|---|---|
-| `Http` | Download failed (network, or no answer in 30 s) |
-| `NotFound { key }` | No file for that ledger. Usually it isn't uploaded yet, so wait and retry |
-| `Decompress` | File isn't valid zstd (corrupt or cut short) |
-| `Xdr` | Bytes don't match the schema. Usually a new Stellar protocol: upgrade `stellar-xdr` |
-| `ConfigParse` | `.config.json` isn't valid JSON |
-| `InvalidConfig` | `.config.json` has values we can't use |
-| `WrongNetwork` | The data lake is for another network (e.g. testnet instead of pubnet) |
-| `UnexpectedBatch` | Downloaded file holds different ledgers than asked for |
-| `MissingEnvelope { ledger, hash }` | A result has no matching transaction. Usually the wrong network passphrase |
-| `Serialize` | Couldn't turn an operation into JSON |
-| `CheckpointRead` | Checkpoint file exists but can't be read |
-| `CheckpointWrite` | Couldn't write or rename the checkpoint file |
-| `InvalidCheckpoint` | Checkpoint file doesn't hold a ledger number |
-| `Task` | The decode thread crashed |
+| Error | Means | Retried? |
+|---|---|---|
+| `Http` | Download failed: timeout (30 s), dropped connection, or an error status | timeout, connection, `5xx`: yes. `4xx`: no |
+| `NotFound { key }` | No file for that ledger. Usually it isn't uploaded yet, so try again later | no |
+| `Decompress` | File isn't valid zstd (corrupt or cut short) | no |
+| `Xdr` | Bytes don't match the schema. Usually a new Stellar protocol: upgrade `stellar-xdr` | no |
+| `ConfigParse` | `.config.json` isn't valid JSON | no |
+| `InvalidConfig` | `.config.json` has values we can't use | no |
+| `WrongNetwork` | The data lake is for another network (e.g. testnet instead of pubnet) | no |
+| `UnexpectedBatch` | Downloaded file holds different ledgers than asked for | no |
+| `MissingEnvelope { ledger, hash }` | A result has no matching transaction. Usually the wrong network passphrase | no |
+| `Serialize` | Couldn't turn an operation into JSON | no |
+| `CheckpointRead` | Checkpoint file exists but can't be read | no |
+| `CheckpointWrite` | Couldn't write or rename the checkpoint file | no |
+| `InvalidCheckpoint` | Checkpoint file doesn't hold a ledger number | no |
+| `Task` | The decode thread crashed | no |
+
+Retried errors wait 1 s, 2 s, 4 s, 8 s, 16 s between tries. An `Http` error you get back has already been retried if it could be. See [datalake.md](datalake.md#retries).
 
 Errors that wrap another error don't repeat it in their message. `anyhow` prints the cause on its own line.
 

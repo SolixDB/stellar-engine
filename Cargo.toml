@@ -18,7 +18,7 @@ serde_json = "1.0.154"
 sha2 = "0.10.9"
 stellar-xdr = { version = "30.0.0", features = ["serde"] }
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["rt"] }
+tokio = { version = "1.54.1", features = ["rt", "time"] }
 zstd = "0.14.4"
 
 [dev-dependencies]

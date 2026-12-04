@@ -35,7 +35,9 @@ Downloads run in parallel, but the handler never does: ledger `n + 1` is only ha
 
 ## Errors
 
-The first error stops the replay. The checkpoint still holds the last ledger whose handler returned `Ok`, so running again resumes right after it.
+Downloads retry by themselves (see [datalake.md](datalake.md)): a timeout, dropped connection or `5xx` waits 1 s, 2 s, 4 s… and tries again, up to 5 times. Only that one download waits. The others keep going, and the handler picks up where it was once the ledger arrives. A short network blip during a long backfill doesn't stop the replay.
+
+The first error that is left after retrying stops the replay. The checkpoint still holds the last ledger whose handler returned `Ok`, so running again resumes right after it.
 
 | Error from | Returned as |
 |---|---|

@@ -67,4 +67,4 @@ cargo test --test follow_live -- --ignored
 
 The last two find `tip` by probing the lake: double the step until `NotFound`, then binary search. They wait for real new ledgers, about 5–15 s. Each run gives up after 120 s, so a stalled lake fails the test instead of hanging it.
 
-Prev: [replay_example.md](replay_example.md)
+Prev: [replay_example.md](replay_example.md) · Next: [follow_example.md](follow_example.md)

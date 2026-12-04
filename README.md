@@ -5,7 +5,7 @@ Replay every Stellar ledger since Soroban launched (Feb 2024), then keep up with
 - [x] Reads ledgers from the public data lake
 - [x] Replays ledger ranges in parallel
 - [x] Resumes from a checkpoint
-- [ ] Follows new ledgers as they close
+- [x] Follows new ledgers as they close
 
 ## Structure
 
@@ -23,6 +23,7 @@ src/
 └── follow.rs     tip → handler, forever
 examples/         fetch_batch: time a real fetch
                   replay: replay a range, resume after Ctrl+C
+                  follow: follow the tip, one line per ledger
 tests/            fixture + live pubnet tests
 docs/             one .md per src file
 fixtures/         two real pubnet ledgers (protocol 29 and 20)
@@ -40,4 +41,5 @@ cargo test -- --ignored   # against pubnet
 
 cargo run --release --example fetch_batch -- 65474600 20
 cargo run --release --example replay -- 65473815 65474314 32
+cargo run --release --example follow -- 65822100
 ```

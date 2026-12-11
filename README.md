@@ -2,12 +2,6 @@
 
 Replay every Stellar ledger since Soroban launched (Feb 2024), then keep up with new ledgers live.
 
-- [x] Reads ledgers from the public data lake
-- [x] Replays ledger ranges in parallel
-- [x] Resumes from a checkpoint
-- [x] Follows new ledgers as they close
-- [x] Stores ledgers, transactions, operations and events in ClickHouse, exactly once
-
 ## Structure
 
 ```

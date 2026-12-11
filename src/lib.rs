@@ -10,6 +10,7 @@ pub mod ingest;
 pub mod layout;
 pub mod replay;
 pub mod rows;
+pub mod scval;
 pub mod sink;
 
 pub use clickhouse;
@@ -27,4 +28,5 @@ pub use ingest::{BATCH_LEDGERS, ingest_follow, ingest_range};
 pub use layout::{batch_range, object_key};
 pub use replay::replay;
 pub use rows::{EventRow, LedgerRow, OperationRow, Rows, TransactionRow};
+pub use scval::{readable, to_readable_json};
 pub use sink::Sink;

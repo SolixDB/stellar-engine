@@ -33,7 +33,7 @@ Differences from the `extract` structs:
 | `close_time` is `u32` | ClickHouse `DateTime` is u32 seconds, fine until 2106 |
 | `EventRow.contract_id` is `""` when there is none | It's in the events table's sort key, which can't be nullable |
 
-Bodies (`body`, `result`, `return_value`, `topics`, `data`) stay JSON strings. Decoding them is Phase 4.
+`body`, `result` and `return_value` are typed JSON strings. Event `topics` and `data` are readable JSON ([scval.md](scval.md)), and `xdr` holds the raw event.
 
 ## Functions
 

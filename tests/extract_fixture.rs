@@ -2,7 +2,7 @@ use stellar_engine::{
     Error, Operation, PUBNET_PASSPHRASE, Transaction, decode_batch, extract_events, extract_ledger,
     extract_operations, extract_transactions, match_envelopes, network_id,
 };
-use stellar_xdr::LedgerCloseMeta;
+use stellar_xdr::{ContractEvent, LedgerCloseMeta, Limits, ReadXdr};
 
 const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
 const EARLY_FIXTURE: &[u8] = include_bytes!("../fixtures/FCF8DA7F--50800000.xdr.zst");
@@ -140,6 +140,45 @@ fn contract_events_have_contract_ids() {
             .count(),
         158
     );
+}
+
+#[test]
+fn event_values_are_readable() {
+    let batch = decode_batch(FIXTURE).unwrap();
+    let events = extract_events(&batch.ledger_close_metas[0]).unwrap();
+    let payment = events
+        .iter()
+        .find(|e| e.transaction_index == 8 && e.index == 1)
+        .unwrap();
+    assert_eq!(
+        payment.topics,
+        [
+            r#""transfer""#,
+            r#""GAVNQYX4KL5W5URJ3TAVOK7CNZY2NCALRRAW2FAEJ3YIUEBFVMRHG5EK""#,
+            r#""GAZEQE4ZL2JX63OWS7VTYEZEZT7HATO7ZSHPBH6MNRYPEPITCXVXPL4Z""#,
+            r#""native""#,
+        ]
+    );
+    assert_eq!(payment.data, r#""10100000""#);
+}
+
+#[test]
+fn event_xdr_decodes_to_the_same_event() {
+    for fixture in [FIXTURE, EARLY_FIXTURE] {
+        let batch = decode_batch(fixture).unwrap();
+        for event in extract_events(&batch.ledger_close_metas[0]).unwrap() {
+            let decoded = ContractEvent::from_xdr(&event.xdr, Limits::none()).unwrap();
+            assert_eq!(
+                decoded.contract_id.as_ref().map(ToString::to_string),
+                event.contract_id
+            );
+            let stellar_xdr::ContractEventBody::V0(body) = &decoded.body;
+            assert_eq!(
+                stellar_engine::to_readable_json(&body.data).unwrap(),
+                event.data
+            );
+        }
+    }
 }
 
 #[test]

@@ -105,4 +105,4 @@ cargo test -- --ignored
 | `fetches_and_decodes_batch` | Ledger 65473815, 154 transactions |
 | `missing_ledger_is_not_found` | Ledger 0 isn't in the lake → `NotFound` |
 
-Prev: [extract.md](extract.md) · Next: [fetch_batch.md](fetch_batch.md)
+Prev: [scval.md](scval.md) · Next: [fetch_batch.md](fetch_batch.md)

@@ -4,14 +4,15 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use stellar_xdr::{
     ContractEvent, ContractEventBody, ContractEventType, FeeBumpTransactionInnerTx,
-    GeneralizedTransactionSet, InnerTransactionResultResult, LedgerCloseMeta, MuxedAccount,
+    GeneralizedTransactionSet, InnerTransactionResultResult, LedgerCloseMeta, Limits, MuxedAccount,
     Operation as XdrOperation, OperationBody, OperationResult, ScVal, TransactionEnvelope,
     TransactionMeta, TransactionPhase, TransactionResultPair, TransactionResultResult,
-    TxSetComponent,
+    TxSetComponent, WriteXdr,
 };
 
 use crate::decode::header;
 use crate::error::{Error, Result};
+use crate::scval::to_readable_json;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ledger {
@@ -133,6 +134,7 @@ pub struct Event {
     pub kind: String,
     pub topics: Vec<String>,
     pub data: String,
+    pub xdr: Vec<u8>,
 }
 
 pub fn extract_events(meta: &LedgerCloseMeta) -> Result<Vec<Event>> {
@@ -149,8 +151,13 @@ pub fn extract_events(meta: &LedgerCloseMeta) -> Result<Vec<Event>> {
                 operation_index,
                 contract_id: event.contract_id.as_ref().map(ToString::to_string),
                 kind: event.type_.name().to_string(),
-                topics: body.topics.iter().map(to_json).collect::<Result<_>>()?,
-                data: to_json(&body.data)?,
+                topics: body
+                    .topics
+                    .iter()
+                    .map(to_readable_json)
+                    .collect::<Result<_>>()?,
+                data: to_readable_json(&body.data)?,
+                xdr: event.to_xdr(Limits::none())?,
             });
         }
     }

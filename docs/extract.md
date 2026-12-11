@@ -76,8 +76,9 @@ Example (fixture, transaction 1):
 | `operation_index` | Operation that emitted it. None for fee events |
 | `contract_id` | Contract that emitted it, as `C…` |
 | `kind` | `Contract` or `System` |
-| `topics` | Each topic as JSON |
-| `data` | The event data as JSON |
+| `topics` | Each topic as readable JSON, see [scval.md](scval.md) |
+| `data` | The event data as readable JSON |
+| `xdr` | The whole `ContractEvent` as raw XDR bytes |
 
 Diagnostic events (debug output) are skipped.
 
@@ -97,8 +98,8 @@ Fixture example (transaction 8, a payment):
 | Field | Value |
 |---|---|
 | `contract_id` | `CAS3J7GY…VH34XOWMA` (native XLM) |
-| `topics` | `{"symbol":"transfer"}`, `{"address":"GAVN…"}`, `{"address":"GAZE…"}`, `{"string":"native"}` |
-| `data` | `{"i128":"10100000"}` |
+| `topics` | `"transfer"`, `"GAVN…"`, `"GAZE…"`, `"native"` |
+| `data` | `"10100000"` |
 
 ## Matching transactions to results
 
@@ -148,6 +149,8 @@ In `tests/extract_fixture.rs`, using the real files in `fixtures/`:
 | `successful_transactions_have_operation_results` | All 274 operations of successful transactions have a result |
 | `contract_events_have_contract_ids` | 310 events (152 from operations, 158 fee), all with a contract ID |
 | `event_operation_indexes_are_in_range` | Every `operation_index` points at a real operation |
+| `event_values_are_readable` | Tx 8 payment has readable topics and data |
+| `event_xdr_decodes_to_the_same_event` | Every event's `xdr` decodes back to it |
 | `event_indexes_count_up_per_transaction` | Both fixtures: event `index` runs 1, 2, 3… per transaction |
 | `contract_calls_have_return_values` | All 4 `InvokeHostFunction` have a return value, nothing else does |
 | `early_soroban_ledger_extracts_with_events` | Early fixture: 444 txs, 982 operations, 1033 events (445 fee), the one contract call returns `void` |
@@ -159,4 +162,4 @@ Unit tests in `src/extract.rs`, for cases the fixture doesn't have:
 | `muxed_account_becomes_base_address` | `M…` becomes `G…` |
 | `reads_events_before_protocol_23` | V3 events get `operation_index` 1 |
 
-Prev: [decode.md](decode.md) · Next: [datalake.md](datalake.md)
+Prev: [decode.md](decode.md) · Next: [scval.md](scval.md)

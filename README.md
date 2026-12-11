@@ -18,6 +18,7 @@ src/
 ├── layout.rs        ledger → file path
 ├── decode.rs        file → ledgers
 ├── extract.rs       ledgers → plain structs
+├── scval.rs         Soroban values → readable JSON
 ├── datalake.rs      downloads from S3
 ├── checkpoint.rs    last finished ledger
 ├── replay.rs        range → handler, in order

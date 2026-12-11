@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS events
     contract_id String,
     kind LowCardinality(String),
     topics Array(String),
-    data String
+    data String,
+    xdr String CODEC(ZSTD(3))
 )
 ENGINE = MergeTree
 PARTITION BY toYYYYMM(close_time)

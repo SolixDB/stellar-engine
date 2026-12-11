@@ -50,6 +50,8 @@ pub struct EventRow {
     pub kind: String,
     pub topics: Vec<String>,
     pub data: String,
+    #[serde(with = "serde_bytes")]
+    pub xdr: Vec<u8>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -108,6 +110,7 @@ impl Rows {
             kind: e.kind,
             topics: e.topics,
             data: e.data,
+            xdr: e.xdr,
         }));
         Ok(())
     }

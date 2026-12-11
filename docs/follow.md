@@ -1,6 +1,6 @@
 # follow.rs
 
-Follows the tip of the data lake: hands each new ledger to your handler, in order, and saves a checkpoint after each one. When it starts far behind, it catches up by downloading in parallel first. It never stops by itself.
+Follows the tip of the data lake: hands each new ledger to your handler, in order, and saves a checkpoint as it goes. When it starts far behind, it catches up by downloading in parallel first. It never stops by itself.
 
 ```rust
 follow(&lake, 61000000, 64, Path::new("checkpoint"), async |meta| {
@@ -30,7 +30,7 @@ follow(&lake, 61000000, 64, Path::new("checkpoint"), async |meta| {
 | switch | first `NotFound` → reached the tip. Downloads still running are cancelled |
 | follow | download one ledger. `NotFound` → not uploaded yet: wait 5 s and try again |
 
-Each ledger goes to `handler`, then `checkpoint::save`, in both phases.
+Each ledger goes to `handler`, then the `Saver`, in both phases. It saves at most once a second, and once more when `follow` returns (see [checkpoint.md](checkpoint.md#functions)).
 
 A new ledger closes about every 5 s, so at the tip it downloads one at a time. Once following, it stays there: if the handler falls behind, it catches up one ledger at a time. A restart catches up in parallel again.
 

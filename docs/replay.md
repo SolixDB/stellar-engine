@@ -1,6 +1,6 @@
 # replay.rs
 
-Downloads a range of ledgers in parallel, hands them to your handler in order, and saves a checkpoint after each one.
+Downloads a range of ledgers in parallel, hands them to your handler in order, and saves a checkpoint as it goes.
 
 ```rust
 replay(&lake, 50457424..=50457500, 64, Path::new("checkpoint"), async |meta| {
@@ -29,7 +29,8 @@ replay(&lake, 50457424..=50457500, 64, Path::new("checkpoint"), async |meta| {
 | 2 | checkpoint already at or past `end` → return, nothing to do |
 | 3 | download up to `concurrency` batches at once |
 | 4 | call `handler` for each ledger, in ledger order, one at a time |
-| 5 | after each ledger, `checkpoint::save` it |
+| 5 | after each ledger, tell the `Saver` (saves at most once a second, see [checkpoint.md](checkpoint.md#functions)) |
+| 6 | on return, `Ok` or error, save the last ledger handled |
 
 Downloads run in parallel, but the handler never does: ledger `n + 1` is only handled after ledger `n` returns `Ok`.
 

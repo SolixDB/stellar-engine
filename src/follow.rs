@@ -4,7 +4,7 @@ use std::time::Duration;
 use futures_util::{StreamExt, stream};
 use stellar_xdr::{LedgerCloseMeta, LedgerCloseMetaBatch};
 
-use crate::checkpoint;
+use crate::checkpoint::{self, Saver};
 use crate::datalake::DataLake;
 use crate::decode::ledger_sequence;
 use crate::error::Error;
@@ -19,11 +19,25 @@ pub async fn follow<E: From<Error>>(
     checkpoint: &Path,
     mut handler: impl AsyncFnMut(LedgerCloseMeta) -> Result<(), E>,
 ) -> Result<(), E> {
-    let mut next = match checkpoint::load(checkpoint)? {
+    let next = match checkpoint::load(checkpoint)? {
         Some(done) => done + 1,
         None => start,
     };
 
+    let mut saver = Saver::new(checkpoint);
+    let result = run(lake, next, concurrency, &mut saver, &mut handler).await;
+    let flushed = saver.flush();
+    result?;
+    Ok(flushed?)
+}
+
+async fn run<E: From<Error>>(
+    lake: &DataLake,
+    mut next: u32,
+    concurrency: usize,
+    saver: &mut Saver,
+    handler: &mut impl AsyncFnMut(LedgerCloseMeta) -> Result<(), E>,
+) -> Result<(), E> {
     let first_batch = batch_range(lake.config(), next).0;
     let step = lake.config().ledgers_per_batch as usize;
     let mut batches = stream::iter((first_batch..).step_by(step))
@@ -35,7 +49,7 @@ pub async fn follow<E: From<Error>>(
             Err(Error::NotFound { .. }) => break,
             Err(e) => return Err(e.into()),
         };
-        next = handle(batch, next, checkpoint, &mut handler).await?;
+        next = handle(batch, next, saver, handler).await?;
     }
     drop(batches);
 
@@ -48,14 +62,14 @@ pub async fn follow<E: From<Error>>(
             }
             Err(e) => return Err(e.into()),
         };
-        next = handle(batch, next, checkpoint, &mut handler).await?;
+        next = handle(batch, next, saver, handler).await?;
     }
 }
 
 async fn handle<E: From<Error>>(
     batch: LedgerCloseMetaBatch,
     next: u32,
-    checkpoint: &Path,
+    saver: &mut Saver,
     handler: &mut impl AsyncFnMut(LedgerCloseMeta) -> Result<(), E>,
 ) -> Result<u32, E> {
     for meta in batch.ledger_close_metas.into_vec() {
@@ -64,7 +78,7 @@ async fn handle<E: From<Error>>(
             continue;
         }
         handler(meta).await?;
-        checkpoint::save(checkpoint, seq)?;
+        saver.done(seq)?;
     }
     Ok(batch.end_sequence + 1)
 }

@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -21,18 +22,52 @@ pub struct DataLake {
     client: Client,
     base_url: String,
     config: DataLakeConfig,
+    counters: Counters,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Stats {
+    pub fetches: u64,
+    pub retries: u64,
+    pub not_found: u64,
+    pub bytes: u64,
+}
+
+#[derive(Default)]
+struct Counters {
+    fetches: AtomicU64,
+    retries: AtomicU64,
+    not_found: AtomicU64,
+    bytes: AtomicU64,
+}
+
+impl Counters {
+    fn add(counter: &AtomicU64, n: u64) {
+        counter.fetch_add(n, Ordering::Relaxed);
+    }
+
+    fn snapshot(&self) -> Stats {
+        Stats {
+            fetches: self.fetches.load(Ordering::Relaxed),
+            retries: self.retries.load(Ordering::Relaxed),
+            not_found: self.not_found.load(Ordering::Relaxed),
+            bytes: self.bytes.load(Ordering::Relaxed),
+        }
+    }
 }
 
 impl DataLake {
     pub async fn connect(base_url: impl Into<String>, network_passphrase: &str) -> Result<Self> {
         let client = Client::builder().timeout(REQUEST_TIMEOUT).build()?;
         let base_url = base_url.into().trim_end_matches('/').to_string();
-        let body = get(&client, &base_url, ".config.json").await?;
+        let counters = Counters::default();
+        let body = get(&client, &base_url, ".config.json", &counters).await?;
         let config = DataLakeConfig::from_json(&body, network_passphrase)?;
         Ok(Self {
             client,
             base_url,
             config,
+            counters,
         })
     }
 
@@ -40,12 +75,22 @@ impl DataLake {
         &self.config
     }
 
+    pub fn stats(&self) -> Stats {
+        self.counters.snapshot()
+    }
+
     pub fn object_key(&self, ledger: u32) -> String {
         object_key(&self.config, ledger)
     }
 
     pub async fn fetch_compressed(&self, ledger: u32) -> Result<Bytes> {
-        get(&self.client, &self.base_url, &self.object_key(ledger)).await
+        get(
+            &self.client,
+            &self.base_url,
+            &self.object_key(ledger),
+            &self.counters,
+        )
+        .await
     }
 
     pub async fn fetch_batch(&self, ledger: u32) -> Result<LedgerCloseMetaBatch> {
@@ -65,15 +110,26 @@ impl DataLake {
     }
 }
 
-async fn get(client: &Client, base_url: &str, key: &str) -> Result<Bytes> {
+async fn get(client: &Client, base_url: &str, key: &str, counters: &Counters) -> Result<Bytes> {
+    Counters::add(&counters.fetches, 1);
     let mut retries = 0;
     loop {
         match get_once(client, base_url, key).await {
+            Ok(body) => {
+                Counters::add(&counters.bytes, body.len() as u64);
+                return Ok(body);
+            }
             Err(e) if retries < MAX_RETRIES && is_transient(&e) => {
+                Counters::add(&counters.retries, 1);
                 tokio::time::sleep(backoff(retries)).await;
                 retries += 1;
             }
-            result => return result,
+            Err(e) => {
+                if matches!(e, Error::NotFound { .. }) {
+                    Counters::add(&counters.not_found, 1);
+                }
+                return Err(e);
+            }
         }
     }
 }
@@ -225,7 +281,9 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn retries_after_server_error() {
         let (url, server) = serve(vec![Reply::Status(503), Reply::Status(200)]);
-        let body = get(&Client::new(), &url, "key").await.unwrap();
+        let body = get(&Client::new(), &url, "key", &Counters::default())
+            .await
+            .unwrap();
         assert_eq!(&body[..], b"ok");
         assert_eq!(server.join().unwrap(), 2);
     }
@@ -233,7 +291,9 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn retries_after_dropped_connection() {
         let (url, server) = serve(vec![Reply::Drop, Reply::Status(200)]);
-        let body = get(&Client::new(), &url, "key").await.unwrap();
+        let body = get(&Client::new(), &url, "key", &Counters::default())
+            .await
+            .unwrap();
         assert_eq!(&body[..], b"ok");
         assert_eq!(server.join().unwrap(), 2);
     }
@@ -241,7 +301,9 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn retries_after_timeout() {
         let (url, server) = serve(vec![Reply::Hang, Reply::Status(200)]);
-        let body = get(&quick_client(), &url, "key").await.unwrap();
+        let body = get(&quick_client(), &url, "key", &Counters::default())
+            .await
+            .unwrap();
         assert_eq!(&body[..], b"ok");
         assert_eq!(server.join().unwrap(), 2);
     }
@@ -249,7 +311,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn not_found_is_not_retried() {
         let (url, server) = serve(vec![Reply::Status(404)]);
-        let result = get(&Client::new(), &url, "key").await;
+        let result = get(&Client::new(), &url, "key", &Counters::default()).await;
         assert!(matches!(result, Err(Error::NotFound { .. })));
         assert_eq!(server.join().unwrap(), 1);
     }
@@ -257,7 +319,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn client_error_is_not_retried() {
         let (url, server) = serve(vec![Reply::Status(403)]);
-        let result = get(&Client::new(), &url, "key").await;
+        let result = get(&Client::new(), &url, "key", &Counters::default()).await;
         assert!(matches!(result, Err(Error::Http(_))));
         assert_eq!(server.join().unwrap(), 1);
     }
@@ -272,5 +334,27 @@ pub(crate) mod tests {
         let result = lake.fetch_batch(65473815).await;
         assert!(matches!(result, Err(Error::Decompress(_))));
         assert_eq!(server.join().unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn counts_fetches_retries_and_not_found() {
+        let (url, server) = serve(vec![
+            Reply::Body(CONFIG.as_bytes()),
+            Reply::Status(503),
+            Reply::Status(404),
+        ]);
+        let lake = DataLake::connect(url, PUBNET_PASSPHRASE).await.unwrap();
+        let result = lake.fetch_compressed(65473815).await;
+        assert!(matches!(result, Err(Error::NotFound { .. })));
+        assert_eq!(
+            lake.stats(),
+            Stats {
+                fetches: 2,
+                retries: 1,
+                not_found: 1,
+                bytes: CONFIG.len() as u64,
+            }
+        );
+        assert_eq!(server.join().unwrap(), 3);
     }
 }

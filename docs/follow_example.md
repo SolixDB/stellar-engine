@@ -17,6 +17,13 @@ following from 65822100, 64 downloads while catching up
   65822175    369 txs       5s old
   65822176    394 txs       6s old
 ^C
+stopped, progress saved to follow.checkpoint
+```
+
+Every 5 s it also prints a status line:
+
+```
+    status  62.2 ledgers/sec  0 retries
 ```
 
 ```
@@ -29,19 +36,19 @@ following from 65822177, 64 downloads while catching up
 |---|---|
 | 1 | Ledger |
 | 2 | Transactions in it |
-| 3 | Seconds since it closed |
+| 3 | Seconds since it closed: how far behind the tip it is |
 
 While catching up, the age is large and drops fast. At the tip, a line appears about every 5 s and the age stays around 5–15 s.
 
 ## Checkpoint
 
-Progress goes to `follow.checkpoint` in the current folder, saved after every ledger.
+Progress goes to `follow.checkpoint` in the current folder, saved at most once a second and when it stops.
 
 | Situation | What happens |
 |---|---|
 | No `follow.checkpoint` | Starts at `<start>` |
 | Holds `n` | Starts at `n + 1`, `<start>` is ignored |
-| Ctrl+C | The file holds the last ledger saved; rerun to continue |
+| Ctrl+C | Saves the last ledger handled and exits; rerun to continue |
 
 To start somewhere else, delete `follow.checkpoint`.
 
@@ -50,6 +57,7 @@ To start somewhere else, delete `follow.checkpoint`.
 - Reads `<start>` and optional `[concurrency]` from the command line.
 - Loads `follow.checkpoint` to print where it resumes.
 - Calls `follow` with a handler that prints the ledger, its transaction count, and `now - close_time` from `extract_ledger`.
-- Never ends by itself.
+- Every 5 s, prints ledgers/sec over those 5 s and `lake.stats().retries`.
+- Never ends by itself. Stops on Ctrl+C, which drops `follow` and saves the checkpoint.
 
 Prev: [follow.md](follow.md)

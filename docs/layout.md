@@ -19,6 +19,8 @@ ledger 65473815  →  FC18F9FF--65472000-65535999/FC18F2E8--65473815.xdr.zst
 If a file holds more than one ledger, its end is added: `FFFFFFBF--64-127.xdr.zst`.
 If there's one file per folder, there's no folder.
 
+Same rules as Galexie's [`GetObjectKeyFromSequenceNumber`](https://github.com/stellar/go-stellar-sdk/blob/main/support/datastore/schema.go).
+
 ## Functions
 
 **`object_key(config, ledger)`**: the full path.

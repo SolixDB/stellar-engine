@@ -9,7 +9,7 @@ pub mod layout;
 pub mod replay;
 
 pub use config::DataLakeConfig;
-pub use datalake::{DataLake, PUBNET_PASSPHRASE, PUBNET_URL};
+pub use datalake::{DataLake, PUBNET_PASSPHRASE, PUBNET_URL, Stats};
 pub use decode::{decode_batch, decode_xdr, decompress, ledger_sequence, transaction_count};
 pub use error::{Error, Result};
 pub use extract::{

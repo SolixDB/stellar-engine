@@ -4,7 +4,7 @@ use std::path::Path;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use stellar_xdr::LedgerCloseMeta;
 
-use crate::checkpoint;
+use crate::checkpoint::{self, Saver};
 use crate::datalake::DataLake;
 use crate::decode::ledger_sequence;
 use crate::error::Error;
@@ -33,15 +33,22 @@ pub async fn replay<E: From<Error>>(
         .map(|ledger| lake.fetch_batch(ledger))
         .buffered(concurrency.max(1));
 
-    while let Some(batch) = batches.try_next().await? {
-        for meta in batch.ledger_close_metas.into_vec() {
-            let seq = ledger_sequence(&meta);
-            if seq < start || seq > end {
-                continue;
+    let mut saver = Saver::new(checkpoint);
+    let result = async {
+        while let Some(batch) = batches.try_next().await? {
+            for meta in batch.ledger_close_metas.into_vec() {
+                let seq = ledger_sequence(&meta);
+                if seq < start || seq > end {
+                    continue;
+                }
+                handler(meta).await?;
+                saver.done(seq)?;
             }
-            handler(meta).await?;
-            checkpoint::save(checkpoint, seq)?;
         }
+        Ok::<_, E>(())
     }
-    Ok(())
+    .await;
+    let flushed = saver.flush();
+    result?;
+    Ok(flushed?)
 }

@@ -22,6 +22,17 @@ DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE)   reads .config.json
 
 **`config()`**: the parsed config.
 
+**`stats()`**: counts since `connect`, as a `Stats`:
+
+| Field | Counts |
+|---|---|
+| `fetches` | downloads asked for, including `.config.json` |
+| `retries` | extra tries after a timeout, dropped connection or `5xx` |
+| `not_found` | `404`s. At the tip, one every poll |
+| `bytes` | compressed bytes downloaded |
+
+The counters are atomics, so reading them while downloads run in parallel is fine.
+
 **`object_key(ledger)`**: the file path for a ledger. See [layout.md](layout.md).
 
 **`fetch_compressed(ledger)`**: downloads the raw `.xdr.zst` bytes.
@@ -78,6 +89,7 @@ cargo test --lib datalake
 | `not_found_is_not_retried` | `404` → `NotFound` after 1 request |
 | `client_error_is_not_retried` | `403` → `Http` after 1 request |
 | `decode_error_is_not_retried` | Broken file → `Decompress`, no second download |
+| `counts_fetches_retries_and_not_found` | Config, then `503` and `404` → 2 fetches, 1 retry, 1 not found |
 
 Live tests are in `tests/datalake_live.rs`. They need the network, so they're skipped by default:
 

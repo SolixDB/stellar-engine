@@ -38,26 +38,31 @@ async fn main() -> Result<()> {
     let (mut ledgers, mut txs) = (0u32, 0usize);
     let rate = |ledgers: u32| ledgers as f64 / began.elapsed().as_secs_f64();
 
-    replay(&lake, start..=end, concurrency, path, async |meta| {
+    let run = replay(&lake, start..=end, concurrency, path, async |meta| {
         ledgers += 1;
         txs += transaction_count(&meta);
         if printed.elapsed() >= Duration::from_secs(1) || ledgers == total {
             printed = Instant::now();
             println!(
-                "{:>10}  {ledgers:>7}/{total}  {:>8.1} ledgers/sec",
+                "{:>10}  {ledgers:>7}/{total}  {:>8.1} ledgers/sec  {:>3} retries",
                 ledger_sequence(&meta),
                 rate(ledgers),
+                lake.stats().retries,
             );
         }
         Ok::<_, anyhow::Error>(())
-    })
-    .await?;
+    });
+    tokio::select! {
+        result = run => result?,
+        _ = tokio::signal::ctrl_c() => println!("\nstopped, progress saved to {CHECKPOINT}"),
+    }
 
     println!();
     println!(
-        "{ledgers} ledgers, {txs} txs in {:.2?}, {:.1} ledgers/sec",
+        "{ledgers} ledgers, {txs} txs in {:.2?}, {:.1} ledgers/sec, {} retries",
         began.elapsed(),
-        rate(ledgers)
+        rate(ledgers),
+        lake.stats().retries,
     );
     Ok(())
 }

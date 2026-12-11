@@ -6,7 +6,6 @@ pub fn object_key(config: &DataLakeConfig, ledger: u32) -> String {
     let (start, end) = batch_range(config, ledger);
     let mut key = String::new();
 
-    // TODO: confirm against Galexie that 1 batch per partition means no folder.
     if config.batches_per_partition > 1 {
         let (p_start, p_end) = range(ledger, config.ledgers_per_partition());
         key.push_str(&format!("{}--{p_start}-{p_end}/", prefix(p_start)));

@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use stellar_engine::{
@@ -7,6 +7,7 @@ use stellar_engine::{
 };
 
 const CHECKPOINT: &str = "follow.checkpoint";
+const STATUS_INTERVAL: Duration = Duration::from_secs(5);
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -27,7 +28,8 @@ async fn main() -> Result<()> {
 
     let lake = DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE).await?;
 
-    follow(&lake, start, concurrency, path, async |meta| {
+    let mut window = (Instant::now(), 0u32);
+    let run = follow(&lake, start, concurrency, path, async |meta| {
         let ledger = extract_ledger(&meta);
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
         println!(
@@ -36,7 +38,22 @@ async fn main() -> Result<()> {
             transaction_count(&meta),
             now.saturating_sub(ledger.close_time),
         );
+        window.1 += 1;
+        if window.0.elapsed() >= STATUS_INTERVAL {
+            println!(
+                "    status  {:.1} ledgers/sec  {} retries",
+                window.1 as f64 / window.0.elapsed().as_secs_f64(),
+                lake.stats().retries,
+            );
+            window = (Instant::now(), 0);
+        }
         Ok::<_, anyhow::Error>(())
-    })
-    .await
+    });
+    tokio::select! {
+        result = run => result,
+        _ = tokio::signal::ctrl_c() => {
+            println!("\nstopped, progress saved to {CHECKPOINT}");
+            Ok(())
+        }
+    }
 }

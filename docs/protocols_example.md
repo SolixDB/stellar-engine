@@ -32,4 +32,4 @@ cargo run --release --example protocols -- <end> [start]
 - Search `first..=end` for the first ledger with a higher version than the current one. Repeat until reaching the version at `end`.
 - Each search takes ~24 fetches.
 
-Prev: [ingest_example.md](ingest_example.md)
+Prev: [ingest_example.md](ingest_example.md) · Next: [bench_example.md](bench_example.md)

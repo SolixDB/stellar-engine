@@ -33,7 +33,8 @@ examples/
 ├── replay.rs        replay a range, resume after Ctrl+C
 ├── follow.rs        follow the tip, one line per ledger
 ├── ingest.rs        store a range or the tip in ClickHouse
-└── protocols.rs     first ledger of each protocol version
+├── protocols.rs     first ledger of each protocol version
+└── bench.rs         time each stage of storing a range
 tests/
 ├── decode_fixture.rs    offline, fixtures
 ├── extract_fixture.rs   offline, fixtures
@@ -66,6 +67,7 @@ cargo run --release --example protocols -- 65874000
 mkdir -p .clickhouse && (cd .clickhouse && clickhouse server)   # separate terminal
 cargo run --release --example ingest -- range 65473815 65474814
 cargo run --release --example ingest -- follow 65822100
+cargo run --release --example bench -- 65473815 65474814
 ```
 
 ## License

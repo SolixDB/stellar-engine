@@ -54,4 +54,4 @@ To start over, drop the database: `DROP DATABASE stellar`.
 - Calls `ingest_range` or `ingest_follow`.
 - Stops on Ctrl+C (`tokio::select!` with `ctrl_c`).
 
-Prev: [clickhouse_sink.md](clickhouse_sink.md)
+Prev: [clickhouse_sink.md](clickhouse_sink.md) · Next: [protocols_example.md](protocols_example.md)

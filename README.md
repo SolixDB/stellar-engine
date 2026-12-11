@@ -31,7 +31,8 @@ examples/
 ├── fetch_batch.rs   time a real fetch
 ├── replay.rs        replay a range, resume after Ctrl+C
 ├── follow.rs        follow the tip, one line per ledger
-└── ingest.rs        store a range or the tip in ClickHouse
+├── ingest.rs        store a range or the tip in ClickHouse
+└── protocols.rs     first ledger of each protocol version
 tests/
 ├── decode_fixture.rs    offline, fixtures
 ├── extract_fixture.rs   offline, fixtures
@@ -58,6 +59,7 @@ cargo test -- --ignored   # against pubnet and a local ClickHouse
 cargo run --release --example fetch_batch -- 65474600 20
 cargo run --release --example replay -- 65473815 65474314 32
 cargo run --release --example follow -- 65822100
+cargo run --release --example protocols -- 65874000
 
 # ClickHouse: brew install --cask clickhouse
 mkdir -p .clickhouse && (cd .clickhouse && clickhouse server)   # separate terminal

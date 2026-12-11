@@ -72,6 +72,7 @@ Example (fixture, transaction 1):
 | Field | From |
 |---|---|
 | `transaction_index` | `index` of its `Transaction` |
+| `index` | Position among the transaction's events (diagnostic ones skipped), starting at 1 |
 | `operation_index` | Operation that emitted it. None for fee events |
 | `contract_id` | Contract that emitted it, as `C…` |
 | `kind` | `Contract` or `System` |
@@ -147,6 +148,7 @@ In `tests/extract_fixture.rs`, using the real files in `fixtures/`:
 | `successful_transactions_have_operation_results` | All 274 operations of successful transactions have a result |
 | `contract_events_have_contract_ids` | 310 events (152 from operations, 158 fee), all with a contract ID |
 | `event_operation_indexes_are_in_range` | Every `operation_index` points at a real operation |
+| `event_indexes_count_up_per_transaction` | Both fixtures: event `index` runs 1, 2, 3… per transaction |
 | `contract_calls_have_return_values` | All 4 `InvokeHostFunction` have a return value, nothing else does |
 | `early_soroban_ledger_extracts_with_events` | Early fixture: 444 txs, 982 operations, 1033 events (445 fee), the one contract call returns `void` |
 

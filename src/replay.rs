@@ -27,28 +27,44 @@ pub async fn replay<E: From<Error>>(
         return Ok(());
     }
 
+    let mut saver = Saver::new(checkpoint);
+    let result = replay_from(
+        lake,
+        start,
+        end,
+        concurrency,
+        async |meta| -> Result<(), E> {
+            let seq = ledger_sequence(&meta);
+            handler(meta).await?;
+            Ok(saver.done(seq)?)
+        },
+    )
+    .await;
+    let flushed = saver.flush();
+    result?;
+    Ok(flushed?)
+}
+
+pub(crate) async fn replay_from<E: From<Error>>(
+    lake: &DataLake,
+    start: u32,
+    end: u32,
+    concurrency: usize,
+    mut handler: impl AsyncFnMut(LedgerCloseMeta) -> Result<(), E>,
+) -> Result<(), E> {
     let first_batch = batch_range(lake.config(), start).0;
     let step = lake.config().ledgers_per_batch as usize;
     let mut batches = stream::iter((first_batch..=end).step_by(step))
         .map(|ledger| lake.fetch_batch(ledger))
         .buffered(concurrency.max(1));
-
-    let mut saver = Saver::new(checkpoint);
-    let result = async {
-        while let Some(batch) = batches.try_next().await? {
-            for meta in batch.ledger_close_metas.into_vec() {
-                let seq = ledger_sequence(&meta);
-                if seq < start || seq > end {
-                    continue;
-                }
-                handler(meta).await?;
-                saver.done(seq)?;
+    while let Some(batch) = batches.try_next().await? {
+        for meta in batch.ledger_close_metas.into_vec() {
+            let seq = ledger_sequence(&meta);
+            if seq < start || seq > end {
+                continue;
             }
+            handler(meta).await?;
         }
-        Ok::<_, E>(())
     }
-    .await;
-    let flushed = saver.flush();
-    result?;
-    Ok(flushed?)
+    Ok(())
 }

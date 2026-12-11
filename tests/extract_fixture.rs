@@ -143,6 +143,23 @@ fn contract_events_have_contract_ids() {
 }
 
 #[test]
+fn event_indexes_count_up_per_transaction() {
+    for fixture in [FIXTURE, EARLY_FIXTURE] {
+        let batch = decode_batch(fixture).unwrap();
+        let events = extract_events(&batch.ledger_close_metas[0]).unwrap();
+        assert_eq!(events[0].index, 1);
+        for pair in events.windows(2) {
+            let next = if pair[1].transaction_index == pair[0].transaction_index {
+                pair[0].index + 1
+            } else {
+                1
+            };
+            assert_eq!(pair[1].index, next);
+        }
+    }
+}
+
+#[test]
 fn event_operation_indexes_are_in_range() {
     let batch = decode_batch(FIXTURE).unwrap();
     let meta = &batch.ledger_close_metas[0];

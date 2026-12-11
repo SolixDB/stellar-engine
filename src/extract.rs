@@ -127,6 +127,7 @@ fn return_value(meta: &TransactionMeta) -> Option<&ScVal> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
     pub transaction_index: u32,
+    pub index: u32,
     pub operation_index: Option<u32>,
     pub contract_id: Option<String>,
     pub kind: String,
@@ -137,13 +138,14 @@ pub struct Event {
 pub fn extract_events(meta: &LedgerCloseMeta) -> Result<Vec<Event>> {
     let mut events = Vec::new();
     for (tx_meta, transaction_index) in tx_metas(meta).into_iter().zip(1..) {
-        for (event, operation_index) in contract_events(tx_meta) {
-            if event.type_ == ContractEventType::Diagnostic {
-                continue;
-            }
+        let kept = contract_events(tx_meta)
+            .into_iter()
+            .filter(|(event, _)| event.type_ != ContractEventType::Diagnostic);
+        for ((event, operation_index), index) in kept.zip(1..) {
             let ContractEventBody::V0(body) = &event.body;
             events.push(Event {
                 transaction_index,
+                index,
                 operation_index,
                 contract_id: event.contract_id.as_ref().map(ToString::to_string),
                 kind: event.type_.name().to_string(),

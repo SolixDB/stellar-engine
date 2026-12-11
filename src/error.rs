@@ -55,6 +55,9 @@ pub enum Error {
     #[error("checkpoint {path:?} holds {contents:?}, expected a ledger number")]
     InvalidCheckpoint { path: PathBuf, contents: String },
 
+    #[error("clickhouse request failed")]
+    ClickHouse(#[from] clickhouse::error::Error),
+
     #[error("decode task failed")]
     Task(#[from] tokio::task::JoinError),
 }

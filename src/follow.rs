@@ -25,18 +25,22 @@ pub async fn follow<E: From<Error>>(
     };
 
     let mut saver = Saver::new(checkpoint);
-    let result = run(lake, next, concurrency, &mut saver, &mut handler).await;
+    let result = follow_from(lake, next, concurrency, async |meta, _| -> Result<(), E> {
+        let seq = ledger_sequence(&meta);
+        handler(meta).await?;
+        Ok(saver.done(seq)?)
+    })
+    .await;
     let flushed = saver.flush();
     result?;
     Ok(flushed?)
 }
 
-async fn run<E: From<Error>>(
+pub(crate) async fn follow_from<E: From<Error>>(
     lake: &DataLake,
     mut next: u32,
     concurrency: usize,
-    saver: &mut Saver,
-    handler: &mut impl AsyncFnMut(LedgerCloseMeta) -> Result<(), E>,
+    mut handler: impl AsyncFnMut(LedgerCloseMeta, bool) -> Result<(), E>,
 ) -> Result<(), E> {
     let first_batch = batch_range(lake.config(), next).0;
     let step = lake.config().ledgers_per_batch as usize;
@@ -49,7 +53,7 @@ async fn run<E: From<Error>>(
             Err(Error::NotFound { .. }) => break,
             Err(e) => return Err(e.into()),
         };
-        next = handle(batch, next, saver, handler).await?;
+        next = handle(batch, next, false, &mut handler).await?;
     }
     drop(batches);
 
@@ -62,23 +66,21 @@ async fn run<E: From<Error>>(
             }
             Err(e) => return Err(e.into()),
         };
-        next = handle(batch, next, saver, handler).await?;
+        next = handle(batch, next, true, &mut handler).await?;
     }
 }
 
 async fn handle<E: From<Error>>(
     batch: LedgerCloseMetaBatch,
     next: u32,
-    saver: &mut Saver,
-    handler: &mut impl AsyncFnMut(LedgerCloseMeta) -> Result<(), E>,
+    at_tip: bool,
+    handler: &mut impl AsyncFnMut(LedgerCloseMeta, bool) -> Result<(), E>,
 ) -> Result<u32, E> {
     for meta in batch.ledger_close_metas.into_vec() {
-        let seq = ledger_sequence(&meta);
-        if seq < next {
+        if ledger_sequence(&meta) < next {
             continue;
         }
-        handler(meta).await?;
-        saver.done(seq)?;
+        handler(meta, at_tip).await?;
     }
     Ok(batch.end_sequence + 1)
 }

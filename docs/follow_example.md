@@ -60,4 +60,4 @@ To start somewhere else, delete `follow.checkpoint`.
 - Every 5 s, prints ledgers/sec over those 5 s and `lake.stats().retries`.
 - Never ends by itself. Stops on Ctrl+C, which drops `follow` and saves the checkpoint.
 
-Prev: [follow.md](follow.md)
+Prev: [follow.md](follow.md) · Next: [rows.md](rows.md)

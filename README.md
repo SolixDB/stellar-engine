@@ -6,6 +6,7 @@ Replay every Stellar ledger since Soroban launched (Feb 2024), then keep up with
 - [x] Replays ledger ranges in parallel
 - [x] Resumes from a checkpoint
 - [x] Follows new ledgers as they close
+- [x] Stores ledgers, transactions, operations and events in ClickHouse, exactly once
 
 ## Structure
 
@@ -20,17 +21,24 @@ src/
 ├── datalake.rs      downloads from S3
 ├── checkpoint.rs    last finished ledger
 ├── replay.rs        range → handler, in order
-└── follow.rs        tip → handler, forever
+├── follow.rs        tip → handler, forever
+├── rows.rs          ledgers → table rows
+├── sink.rs          where rows are stored
+├── ingest.rs        range or tip → rows → sink, in batches
+├── clickhouse_sink.rs  ClickHouse tables + exactly-once writes
+└── schema.sql       ClickHouse tables
 examples/
 ├── fetch_batch.rs   time a real fetch
 ├── replay.rs        replay a range, resume after Ctrl+C
-└── follow.rs        follow the tip, one line per ledger
+├── follow.rs        follow the tip, one line per ledger
+└── ingest.rs        store a range or the tip in ClickHouse
 tests/
 ├── decode_fixture.rs    offline, fixtures
 ├── extract_fixture.rs   offline, fixtures
 ├── datalake_live.rs     pubnet
 ├── replay_live.rs       pubnet
-└── follow_live.rs       pubnet
+├── follow_live.rs       pubnet
+└── clickhouse_live.rs   local ClickHouse (+ pubnet)
 docs/                one .md per src file and example, images/ for the banner
 fixtures/            two real pubnet ledgers (protocol 29 and 20)
 LICENSE-MIT
@@ -45,11 +53,16 @@ Start at [docs/lib.md](docs/lib.md).
 
 ```bash
 cargo test                # offline
-cargo test -- --ignored   # against pubnet
+cargo test -- --ignored   # against pubnet and a local ClickHouse
 
 cargo run --release --example fetch_batch -- 65474600 20
 cargo run --release --example replay -- 65473815 65474314 32
 cargo run --release --example follow -- 65822100
+
+# ClickHouse: brew install --cask clickhouse
+mkdir -p .clickhouse && (cd .clickhouse && clickhouse server)   # separate terminal
+cargo run --release --example ingest -- range 65473815 65474814
+cargo run --release --example ingest -- follow 65822100
 ```
 
 ## License

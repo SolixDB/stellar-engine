@@ -2,6 +2,8 @@
 
 Replay every Stellar ledger since Soroban launched (Feb 2024), then keep up with new ledgers live.
 
+Each ledger goes to plugins: write your own indexer as one, or use the built-in ClickHouse plugin.
+
 ## Structure
 
 ```

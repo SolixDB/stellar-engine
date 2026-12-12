@@ -36,4 +36,13 @@ Every data lake has a `.config.json` that says how its files are laid out.
 - a size is `0` (we divide by it)
 - folder size overflows `u32`
 
+## Tests
+
+| Test | Checks |
+|---|---|
+| `parses_pubnet_config` | pubnet config → 1 ledger per file, 64,000 per folder |
+| `rejects_zero_batch_size` | `ledgersPerBatch: 0` → error |
+| `rejects_unknown_compression` | `gzip` → error |
+| `rejects_wrong_network` | pubnet config, testnet passphrase → `WrongNetwork` |
+
 Prev: [error.md](error.md) · Next: [layout.md](layout.md)

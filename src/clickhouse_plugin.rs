@@ -1,16 +1,19 @@
+use async_trait::async_trait;
 use clickhouse::sql::Identifier;
 use clickhouse::{Client, Row, RowOwned, RowWrite};
 use serde::{Deserialize, Serialize};
+use stellar_xdr::LedgerCloseMeta;
 
 use crate::error::Result;
+use crate::plugin::Plugin;
 use crate::rows::Rows;
-use crate::sink::Sink;
 
 const SCHEMA: &str = include_str!("schema.sql");
 const DATA_TABLES: [&str; 4] = ["ledgers", "transactions", "operations", "events"];
 
-pub struct ClickHouseSink {
+pub struct ClickHousePlugin {
     client: Client,
+    pending: Rows,
 }
 
 #[derive(Row, Serialize, Deserialize)]
@@ -18,7 +21,7 @@ struct Checkpoint {
     ledger_sequence: u32,
 }
 
-impl ClickHouseSink {
+impl ClickHousePlugin {
     pub async fn connect(client: Client, database: &str) -> Result<Self> {
         client
             .query("CREATE DATABASE IF NOT EXISTS ?")
@@ -29,7 +32,10 @@ impl ClickHouseSink {
         for statement in SCHEMA.split(';').map(str::trim).filter(|s| !s.is_empty()) {
             client.query(statement).execute().await?;
         }
-        Ok(Self { client })
+        Ok(Self {
+            client,
+            pending: Rows::default(),
+        })
     }
 
     pub fn client(&self) -> &Client {
@@ -56,8 +62,14 @@ impl ClickHouseSink {
     }
 }
 
-impl Sink for ClickHouseSink {
+#[async_trait]
+impl Plugin for ClickHousePlugin {
+    fn name(&self) -> &str {
+        "clickhouse"
+    }
+
     async fn start(&mut self) -> Result<Option<u32>> {
+        self.pending = Rows::default();
         let done = self.checkpoint().await?;
         for table in DATA_TABLES {
             let left_over: u64 = self
@@ -79,7 +91,13 @@ impl Sink for ClickHouseSink {
         Ok(done)
     }
 
-    async fn write(&mut self, rows: &Rows, up_to: u32) -> Result<()> {
+    fn on_ledger(&mut self, _meta: &LedgerCloseMeta, rows: &Rows) -> Result<()> {
+        self.pending.extend(rows);
+        Ok(())
+    }
+
+    async fn commit(&mut self, up_to: u32) -> Result<()> {
+        let rows = std::mem::take(&mut self.pending);
         self.insert("ledgers", &rows.ledgers).await?;
         self.insert("transactions", &rows.transactions).await?;
         self.insert("operations", &rows.operations).await?;

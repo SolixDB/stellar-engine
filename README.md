@@ -18,9 +18,9 @@ src/
 ├── replay.rs        range → handler, in order
 ├── follow.rs        tip → handler, forever
 ├── rows.rs          ledgers → table rows
-├── sink.rs          where rows are stored
-├── ingest.rs        range or tip → rows → sink, in batches
-├── clickhouse_sink.rs  ClickHouse tables + exactly-once writes
+├── plugin.rs        what runs on each ledger
+├── ingest.rs        range or tip → rows → plugin, in batches
+├── clickhouse_plugin.rs  ClickHouse tables + exactly-once writes
 └── schema.sql       ClickHouse tables
 examples/
 ├── fetch_batch.rs   time a real fetch

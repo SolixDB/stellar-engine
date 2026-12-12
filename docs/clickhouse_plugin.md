@@ -1,10 +1,10 @@
-# clickhouse_sink.rs
+# clickhouse_plugin.rs
 
-The ClickHouse backend for [sink.md](sink.md).
+The ClickHouse [plugin](plugin.md): stores every ledger, transaction, operation and event.
 
 ```rust
 let client = Client::default().with_url("http://localhost:8123");
-let mut sink = ClickHouseSink::connect(client, "stellar").await?;
+let mut plugin = ClickHousePlugin::connect(client, "stellar").await?;
 ```
 
 `connect` creates the database and tables if they don't exist (`src/schema.sql`), so running it twice is fine. The `clickhouse` crate is re-exported as `stellar_engine::clickhouse`. Set the user and password on the `Client`.
@@ -23,7 +23,11 @@ All `MergeTree`, split by month (`toYYYYMM(close_time)`).
 
 Every table has `fsync_after_insert = 1` and `fsync_part_directory = 1`. ClickHouse doesn't fsync by default, so a power cut could lose an insert it already confirmed.
 
-## write
+## on_ledger
+
+Appends the ledger's rows to a buffer. Nothing is sent to ClickHouse yet.
+
+## commit
 
 | Step | What |
 |---|---|
@@ -36,7 +40,7 @@ ClickHouse has no transactions across tables. Writing the checkpoint last plus `
 
 | Step | What |
 |---|---|
-| 1 | read the checkpoint C (none → 0) |
+| 1 | drop the buffer, read the checkpoint C (none → 0) |
 | 2 | for each data table: any rows with `ledger_sequence > C`? |
 | 3 | if so, `DELETE FROM table WHERE ledger_sequence > C`. It waits until the delete is done |
 

@@ -7,21 +7,21 @@ use crate::decode::ledger_sequence;
 use crate::error::Result;
 use crate::extract::network_id;
 use crate::follow::follow_from;
+use crate::plugin::Plugin;
 use crate::replay::replay_from;
 use crate::rows::Rows;
-use crate::sink::Sink;
 
 pub const BATCH_LEDGERS: usize = 100;
 
 pub async fn ingest_range(
     lake: &DataLake,
-    sink: &mut impl Sink,
+    plugin: &mut impl Plugin,
     range: RangeInclusive<u32>,
     concurrency: usize,
     batch_ledgers: usize,
 ) -> Result<()> {
     let (start, end) = (*range.start(), *range.end());
-    let first = match sink.start().await? {
+    let first = match plugin.start().await? {
         Some(done) if done >= end => return Ok(()),
         Some(done) => done + 1,
         None => start,
@@ -29,7 +29,7 @@ pub async fn ingest_range(
     if first > end {
         return Ok(());
     }
-    let mut batch = Batch::new(sink, lake, batch_ledgers);
+    let mut batch = Batch::new(plugin, lake, batch_ledgers);
     replay_from(lake, first, end, concurrency, async |meta| {
         batch.push(&meta, false).await
     })
@@ -39,54 +39,57 @@ pub async fn ingest_range(
 
 pub async fn ingest_follow(
     lake: &DataLake,
-    sink: &mut impl Sink,
+    plugin: &mut impl Plugin,
     start: u32,
     concurrency: usize,
     batch_ledgers: usize,
 ) -> Result<()> {
-    let first = match sink.start().await? {
+    let first = match plugin.start().await? {
         Some(done) => done + 1,
         None => start,
     };
-    let mut batch = Batch::new(sink, lake, batch_ledgers);
+    let mut batch = Batch::new(plugin, lake, batch_ledgers);
     follow_from(lake, first, concurrency, async |meta, at_tip| {
         batch.push(&meta, at_tip).await
     })
     .await
 }
 
-struct Batch<'a, S> {
-    sink: &'a mut S,
+struct Batch<'a, P> {
+    plugin: &'a mut P,
     network_id: [u8; 32],
     size: usize,
-    rows: Rows,
+    pending: usize,
     last: u32,
 }
 
-impl<'a, S: Sink> Batch<'a, S> {
-    fn new(sink: &'a mut S, lake: &DataLake, size: usize) -> Self {
+impl<'a, P: Plugin> Batch<'a, P> {
+    fn new(plugin: &'a mut P, lake: &DataLake, size: usize) -> Self {
         Self {
-            sink,
+            plugin,
             network_id: network_id(&lake.config().network_passphrase),
             size: size.max(1),
-            rows: Rows::default(),
+            pending: 0,
             last: 0,
         }
     }
 
     async fn push(&mut self, meta: &LedgerCloseMeta, at_tip: bool) -> Result<()> {
-        self.rows.add(meta, self.network_id)?;
+        let mut rows = Rows::default();
+        rows.add(meta, self.network_id)?;
+        self.plugin.on_ledger(meta, &rows)?;
+        self.pending += 1;
         self.last = ledger_sequence(meta);
-        if at_tip || self.rows.ledger_count() >= self.size {
+        if at_tip || self.pending >= self.size {
             self.flush().await?;
         }
         Ok(())
     }
 
     async fn flush(&mut self) -> Result<()> {
-        if !self.rows.is_empty() {
-            self.sink.write(&self.rows, self.last).await?;
-            self.rows = Rows::default();
+        if self.pending > 0 {
+            self.plugin.commit(self.last).await?;
+            self.pending = 0;
         }
         Ok(())
     }
@@ -98,7 +101,7 @@ mod tests {
     use crate::datalake::PUBNET_PASSPHRASE;
     use crate::datalake::tests::{CONFIG, Reply, serve};
     use crate::decode::decode_batch;
-    use crate::sink::tests::MemorySink;
+    use crate::plugin::tests::MemoryPlugin;
 
     const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
 
@@ -118,20 +121,21 @@ mod tests {
     }
 
     async fn push_all(
-        sink: &mut MemorySink,
+        plugin: &mut MemoryPlugin,
         lake: &DataLake,
         ledgers: RangeInclusive<u32>,
         at_tip: bool,
     ) -> Result<()> {
-        let mut batch = Batch::new(sink, lake, 100);
+        let mut batch = Batch::new(plugin, lake, 100);
         for seq in ledgers {
             batch.push(&ledger(seq), at_tip).await?;
         }
         batch.flush().await
     }
 
-    fn stored_ledgers(sink: &MemorySink) -> Vec<u32> {
-        sink.stored
+    fn stored_ledgers(plugin: &MemoryPlugin) -> Vec<u32> {
+        plugin
+            .stored
             .ledgers
             .iter()
             .map(|r| r.ledger_sequence)
@@ -141,85 +145,87 @@ mod tests {
     #[tokio::test]
     async fn writes_full_batches_then_the_rest() {
         let lake = lake().await;
-        let mut sink = MemorySink::default();
-        push_all(&mut sink, &lake, 1..=250, false).await.unwrap();
-        assert_eq!(sink.writes, [(100, 100), (100, 200), (50, 250)]);
-        assert_eq!(sink.checkpoint, Some(250));
+        let mut plugin = MemoryPlugin::default();
+        push_all(&mut plugin, &lake, 1..=250, false).await.unwrap();
+        assert_eq!(plugin.commits, [(100, 100), (100, 200), (50, 250)]);
+        assert_eq!(plugin.checkpoint, Some(250));
     }
 
     #[tokio::test]
     async fn writes_every_ledger_at_the_tip() {
         let lake = lake().await;
-        let mut sink = MemorySink::default();
-        push_all(&mut sink, &lake, 1..=3, true).await.unwrap();
-        assert_eq!(sink.writes, [(1, 1), (1, 2), (1, 3)]);
+        let mut plugin = MemoryPlugin::default();
+        push_all(&mut plugin, &lake, 1..=3, true).await.unwrap();
+        assert_eq!(plugin.commits, [(1, 1), (1, 2), (1, 3)]);
     }
 
     #[tokio::test]
     async fn crash_before_checkpoint_is_rolled_back_on_start() {
         let lake = lake().await;
-        let mut sink = MemorySink {
-            crash_on_write: Some(2),
+        let mut plugin = MemoryPlugin {
+            crash_on_commit: Some(2),
             ..Default::default()
         };
-        assert!(push_all(&mut sink, &lake, 1..=250, false).await.is_err());
-        assert_eq!(sink.checkpoint, Some(100));
-        assert_eq!(stored_ledgers(&sink).len(), 200);
+        assert!(push_all(&mut plugin, &lake, 1..=250, false).await.is_err());
+        assert_eq!(plugin.checkpoint, Some(100));
+        assert_eq!(stored_ledgers(&plugin).len(), 200);
 
-        sink.crash_on_write = None;
-        assert_eq!(sink.start().await.unwrap(), Some(100));
-        assert_eq!(stored_ledgers(&sink), (1..=100).collect::<Vec<_>>());
+        plugin.crash_on_commit = None;
+        assert_eq!(plugin.start().await.unwrap(), Some(100));
+        assert_eq!(stored_ledgers(&plugin), (1..=100).collect::<Vec<_>>());
 
-        push_all(&mut sink, &lake, 101..=250, false).await.unwrap();
-        assert_eq!(stored_ledgers(&sink), (1..=250).collect::<Vec<_>>());
-        assert_eq!(sink.stored.transactions.len(), 250 * 154);
-        assert_eq!(sink.checkpoint, Some(250));
+        push_all(&mut plugin, &lake, 101..=250, false)
+            .await
+            .unwrap();
+        assert_eq!(stored_ledgers(&plugin), (1..=250).collect::<Vec<_>>());
+        assert_eq!(plugin.stored.transactions.len(), 250 * 154);
+        assert_eq!(plugin.checkpoint, Some(250));
     }
 
     #[tokio::test]
     async fn crash_on_first_write_leaves_nothing() {
         let lake = lake().await;
-        let mut sink = MemorySink {
-            crash_on_write: Some(1),
+        let mut plugin = MemoryPlugin {
+            crash_on_commit: Some(1),
             ..Default::default()
         };
-        assert!(push_all(&mut sink, &lake, 1..=10, false).await.is_err());
-        assert_eq!(sink.start().await.unwrap(), None);
-        assert!(sink.stored.is_empty());
+        assert!(push_all(&mut plugin, &lake, 1..=10, false).await.is_err());
+        assert_eq!(plugin.start().await.unwrap(), None);
+        assert!(plugin.stored.is_empty());
     }
 
     #[tokio::test]
     async fn range_resumes_after_checkpoint_and_cleans_up() {
         let (url, server) = serve(vec![Reply::Body(CONFIG.as_bytes()), Reply::Body(FIXTURE)]);
         let lake = DataLake::connect(url, PUBNET_PASSPHRASE).await.unwrap();
-        let mut sink = MemorySink {
+        let mut plugin = MemoryPlugin {
             checkpoint: Some(65473814),
             ..Default::default()
         };
-        push_all(&mut sink, &lake, 65473815..=65473815, false)
+        push_all(&mut plugin, &lake, 65473815..=65473815, false)
             .await
             .unwrap();
-        sink.checkpoint = Some(65473814);
+        plugin.checkpoint = Some(65473814);
 
-        ingest_range(&lake, &mut sink, 1..=65473815, 1, 100)
+        ingest_range(&lake, &mut plugin, 1..=65473815, 1, 100)
             .await
             .unwrap();
-        assert_eq!(stored_ledgers(&sink), [65473815]);
-        assert_eq!(sink.stored.transactions.len(), 154);
-        assert_eq!(sink.checkpoint, Some(65473815));
+        assert_eq!(stored_ledgers(&plugin), [65473815]);
+        assert_eq!(plugin.stored.transactions.len(), 154);
+        assert_eq!(plugin.checkpoint, Some(65473815));
         assert_eq!(server.join().unwrap(), 2);
     }
 
     #[tokio::test]
     async fn range_already_done_does_nothing() {
         let lake = lake().await;
-        let mut sink = MemorySink {
+        let mut plugin = MemoryPlugin {
             checkpoint: Some(500),
             ..Default::default()
         };
-        ingest_range(&lake, &mut sink, 1..=500, 1, 100)
+        ingest_range(&lake, &mut plugin, 1..=500, 1, 100)
             .await
             .unwrap();
-        assert!(sink.writes.is_empty());
+        assert!(plugin.commits.is_empty());
     }
 }

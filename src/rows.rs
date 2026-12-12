@@ -115,6 +115,13 @@ impl Rows {
         Ok(())
     }
 
+    pub fn extend(&mut self, other: &Rows) {
+        self.ledgers.extend_from_slice(&other.ledgers);
+        self.transactions.extend_from_slice(&other.transactions);
+        self.operations.extend_from_slice(&other.operations);
+        self.events.extend_from_slice(&other.events);
+    }
+
     pub fn ledger_count(&self) -> usize {
         self.ledgers.len()
     }
@@ -155,6 +162,25 @@ mod tests {
         assert_eq!(rows.transactions.len(), 154);
         assert_eq!(rows.operations.len(), 417);
         assert_eq!(rows.events.len(), 310);
+    }
+
+    #[test]
+    fn extend_appends_every_table() {
+        let one = rows(FIXTURE);
+        let mut both = rows(EARLY_FIXTURE);
+        let early = both.clone();
+        both.extend(&one);
+        assert_eq!(both.ledger_count(), 2);
+        assert_eq!(
+            both.transactions.len(),
+            early.transactions.len() + one.transactions.len()
+        );
+        assert_eq!(
+            both.operations.len(),
+            early.operations.len() + one.operations.len()
+        );
+        assert_eq!(both.events.len(), early.events.len() + one.events.len());
+        assert_eq!(both.ledgers[1], one.ledgers[0]);
     }
 
     #[test]

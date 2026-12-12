@@ -40,6 +40,7 @@ Differences from the `extract` structs:
 | Function | What |
 |---|---|
 | `add(meta, network_id)` | extract one ledger and append its rows |
+| `extend(&other)` | append another `Rows`, e.g. one ledger into a plugin's batch |
 | `ledger_count()` | ledgers in this batch |
 | `is_empty()` | no ledgers yet |
 
@@ -51,5 +52,6 @@ Differences from the `extract` structs:
 | `every_row_carries_its_ledger` | Every row has the ledger's sequence and close time |
 | `keys_are_unique` | Both fixtures: no two rows share a key |
 | `rows_append` | Two `add`s → 2 ledgers, 308 txs |
+| `extend_appends_every_table` | Two fixtures joined → 2 ledgers, every table adds up |
 
-Prev: [follow_example.md](follow_example.md) · Next: [sink.md](sink.md)
+Prev: [follow_example.md](follow_example.md) · Next: [plugin.md](plugin.md)

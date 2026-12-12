@@ -46,8 +46,8 @@ transactions   276718    38.0 MB       62.3 MB               38.0
 | Stage | Where | Means |
 |---|---|---|
 | wait | main loop | Waiting for the next file to finish downloading and decoding |
-| extract | main loop | `Rows::add`: ledger → table rows |
-| insert | main loop | `ClickHouseSink::write`: rows → ClickHouse |
+| extract | main loop | `Rows::add` + `on_ledger`: ledger → table rows → buffer |
+| insert | main loop | `ClickHousePlugin::commit`: rows → ClickHouse |
 | download | up to `concurrency` at once | HTTP GET of one `.xdr.zst`, retries included |
 | decompress | blocking threads | zstd → XDR bytes |
 | decode | blocking threads | XDR bytes → `LedgerCloseMetaBatch` |
@@ -58,7 +58,7 @@ transactions   276718    38.0 MB       62.3 MB               38.0
 
 ## Code
 
-- Same pipeline as `ingest_range`: `buffered(concurrency)` downloads in file order, decoding runs on `spawn_blocking`, and rows go to `ClickHouseSink` every `batch` ledgers.
+- Same pipeline as `ingest_range`: `buffered(concurrency)` downloads in file order, decoding runs on `spawn_blocking`, and rows go to `ClickHousePlugin`, which commits every `batch` ledgers.
 - The pipeline is copied in here instead of calling `ingest_range`, so each stage can be timed.
 - Sizes come from `system.parts` (active parts, checkpoint table left out).
 - Ctrl+C stops the run and still prints the numbers for what was stored.

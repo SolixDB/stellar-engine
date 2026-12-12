@@ -3,20 +3,35 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result, bail};
 use stellar_engine::clickhouse::Client;
 use stellar_engine::{
-    BATCH_LEDGERS, ClickHouseSink, DataLake, PUBNET_PASSPHRASE, PUBNET_URL, Rows, Sink,
-    ingest_follow, ingest_range,
+    BATCH_LEDGERS, ClickHousePlugin, DataLake, PUBNET_PASSPHRASE, PUBNET_URL, Plugin, Rows,
+    async_trait, ingest_follow, ingest_range,
 };
+use stellar_xdr::LedgerCloseMeta;
 
 struct Progress<'a> {
-    sink: ClickHouseSink,
+    clickhouse: ClickHousePlugin,
     lake: &'a DataLake,
     began: Instant,
     ledgers: usize,
+    batch: Counts,
 }
 
-impl Sink for Progress<'_> {
+#[derive(Default)]
+struct Counts {
+    ledgers: usize,
+    transactions: usize,
+    events: usize,
+    closed: u32,
+}
+
+#[async_trait]
+impl Plugin for Progress<'_> {
+    fn name(&self) -> &str {
+        self.clickhouse.name()
+    }
+
     async fn start(&mut self) -> stellar_engine::Result<Option<u32>> {
-        let done = self.sink.start().await?;
+        let done = self.clickhouse.start().await?;
         match done {
             Some(done) => println!("clickhouse holds up to {done}"),
             None => println!("clickhouse is empty"),
@@ -24,20 +39,29 @@ impl Sink for Progress<'_> {
         Ok(done)
     }
 
-    async fn write(&mut self, rows: &Rows, up_to: u32) -> stellar_engine::Result<()> {
-        self.sink.write(rows, up_to).await?;
-        self.ledgers += rows.ledger_count();
+    fn on_ledger(&mut self, meta: &LedgerCloseMeta, rows: &Rows) -> stellar_engine::Result<()> {
+        self.clickhouse.on_ledger(meta, rows)?;
+        self.batch.ledgers += rows.ledger_count();
+        self.batch.transactions += rows.transactions.len();
+        self.batch.events += rows.events.len();
+        self.batch.closed = rows.ledgers.last().map_or(0, |l| l.close_time);
+        Ok(())
+    }
+
+    async fn commit(&mut self, up_to: u32) -> stellar_engine::Result<()> {
+        self.clickhouse.commit(up_to).await?;
+        let batch = std::mem::take(&mut self.batch);
+        self.ledgers += batch.ledgers;
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let closed = rows.ledgers.last().map_or(0, |l| u64::from(l.close_time));
         println!(
             "{up_to:>10}  {:>4} ledgers  {:>6} txs  {:>7} events  {:>7.1} ledgers/sec  {:>8}s old  {} retries",
-            rows.ledger_count(),
-            rows.transactions.len(),
-            rows.events.len(),
+            batch.ledgers,
+            batch.transactions,
+            batch.events,
             self.ledgers as f64 / self.began.elapsed().as_secs_f64(),
-            now.saturating_sub(closed),
+            now.saturating_sub(u64::from(batch.closed)),
             self.lake.stats().retries,
         );
         Ok(())
@@ -55,13 +79,14 @@ async fn main() -> Result<()> {
     let url = std::env::var("CLICKHOUSE_URL").unwrap_or_else(|_| "http://localhost:8123".into());
     let database = std::env::var("CLICKHOUSE_DATABASE").unwrap_or_else(|_| "stellar".into());
     let lake = DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE).await?;
-    let sink = ClickHouseSink::connect(Client::default().with_url(&url), &database).await?;
+    let clickhouse = ClickHousePlugin::connect(Client::default().with_url(&url), &database).await?;
     println!("writing to {url}, database {database}");
     let mut progress = Progress {
-        sink,
+        clickhouse,
         lake: &lake,
         began: Instant::now(),
         ledgers: 0,
+        batch: Counts::default(),
     };
 
     let run = async {

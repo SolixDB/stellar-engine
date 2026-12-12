@@ -50,8 +50,8 @@ To start over, drop the database: `DROP DATABASE stellar`.
 
 ## Code
 
-- `Progress` wraps `ClickHouseSink` in another `Sink` that prints after each write. The engine only sees a `Sink`.
+- `Progress` is a plugin that wraps `ClickHousePlugin`: it counts rows in `on_ledger` and prints after each `commit`. The engine only sees a `Plugin`.
 - Calls `ingest_range` or `ingest_follow`.
 - Stops on Ctrl+C (`tokio::select!` with `ctrl_c`).
 
-Prev: [clickhouse_sink.md](clickhouse_sink.md) · Next: [protocols_example.md](protocols_example.md)
+Prev: [clickhouse_plugin.md](clickhouse_plugin.md) · Next: [protocols_example.md](protocols_example.md)

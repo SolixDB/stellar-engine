@@ -7,7 +7,7 @@ use futures_util::{StreamExt, TryStreamExt, stream};
 use serde::Deserialize;
 use stellar_engine::clickhouse::Client;
 use stellar_engine::{
-    BATCH_LEDGERS, ClickHouseSink, DataLake, PUBNET_PASSPHRASE, PUBNET_URL, Rows, Sink,
+    BATCH_LEDGERS, ClickHousePlugin, DataLake, PUBNET_PASSPHRASE, PUBNET_URL, Plugin, Rows,
     batch_range, decode_xdr, decompress, ledger_sequence, network_id,
 };
 use stellar_xdr::LedgerCloseMetaBatch;
@@ -89,18 +89,15 @@ impl Bench {
         self.ledgers as f64 / self.began.elapsed().as_secs_f64()
     }
 
-    async fn write(&mut self, sink: &mut ClickHouseSink, rows: &mut Rows) -> Result<()> {
-        if rows.is_empty() {
+    async fn commit(&mut self, plugin: &mut ClickHousePlugin, pending: &mut u64) -> Result<()> {
+        if *pending == 0 {
             return Ok(());
         }
         let began = Instant::now();
-        sink.write(rows, self.last).await?;
+        plugin.commit(self.last).await?;
         self.insert += began.elapsed();
-        self.ledgers += rows.ledger_count() as u64;
-        self.transactions += rows.transactions.len() as u64;
-        self.operations += rows.operations.len() as u64;
-        self.events += rows.events.len() as u64;
-        *rows = Rows::default();
+        self.ledgers += *pending;
+        *pending = 0;
         if self.printed.elapsed() >= PROGRESS_EVERY {
             self.printed = Instant::now();
             println!(
@@ -116,7 +113,7 @@ impl Bench {
     async fn run(
         &mut self,
         lake: &DataLake,
-        sink: &mut ClickHouseSink,
+        plugin: &mut ClickHousePlugin,
         start: u32,
         end: u32,
         concurrency: usize,
@@ -128,7 +125,7 @@ impl Bench {
         let mut files = stream::iter((first..=end).step_by(step))
             .map(|ledger| fetch(lake, ledger))
             .buffered(concurrency.max(1));
-        let mut rows = Rows::default();
+        let mut pending = 0;
         loop {
             let began = Instant::now();
             let Some((batch, fetched)) = files.try_next().await? else {
@@ -144,15 +141,21 @@ impl Bench {
                     continue;
                 }
                 let began = Instant::now();
+                let mut rows = Rows::default();
                 rows.add(&meta, network)?;
+                plugin.on_ledger(&meta, &rows)?;
                 self.extract += began.elapsed();
+                self.transactions += rows.transactions.len() as u64;
+                self.operations += rows.operations.len() as u64;
+                self.events += rows.events.len() as u64;
                 self.last = seq;
-                if rows.ledger_count() >= batch_ledgers {
-                    self.write(sink, &mut rows).await?;
+                pending += 1;
+                if pending >= batch_ledgers as u64 {
+                    self.commit(plugin, &mut pending).await?;
                 }
             }
         }
-        self.write(sink, &mut rows).await
+        self.commit(plugin, &mut pending).await
     }
 
     fn report(&self, bytes: u64, retries: u64, parts: &[Part]) {
@@ -248,7 +251,7 @@ async fn main() -> Result<()> {
         .bind(Identifier(DATABASE))
         .execute()
         .await?;
-    let mut sink = ClickHouseSink::connect(client, DATABASE).await?;
+    let mut plugin = ClickHousePlugin::connect(client, DATABASE).await?;
     let lake = DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE).await?;
     println!(
         "{start}..={end} into {url}, database {DATABASE}, concurrency {concurrency}, batch {batch}"
@@ -256,7 +259,7 @@ async fn main() -> Result<()> {
 
     let mut bench = Bench::new();
     let result = tokio::select! {
-        result = bench.run(&lake, &mut sink, start, end, concurrency, batch) => result,
+        result = bench.run(&lake, &mut plugin, start, end, concurrency, batch) => result,
         _ = tokio::signal::ctrl_c() => {
             println!("\nstopped, numbers cover what was stored so far");
             Ok(())
@@ -265,6 +268,6 @@ async fn main() -> Result<()> {
     result?;
 
     let stats = lake.stats();
-    bench.report(stats.bytes, stats.retries, &parts(sink.client()).await?);
+    bench.report(stats.bytes, stats.retries, &parts(plugin.client()).await?);
     Ok(())
 }

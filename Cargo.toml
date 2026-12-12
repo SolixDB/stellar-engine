@@ -10,6 +10,7 @@ repository = "https://github.com/SolixDB/stellar-engine"
 name = "stellar_engine"
 
 [dependencies]
+async-trait = "0.1.92"
 bytes = "1.12.1"
 clickhouse = "0.15"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }

@@ -26,7 +26,7 @@ pub trait Plugin: Send {
 | `meta` | the raw ledger, for anything `Rows` doesn't have |
 | `rows` | that ledger's rows ([rows.md](rows.md)), already extracted. Built once, shared by every plugin |
 
-The engine decides when to commit ([ingest.md](ingest.md)): every `batch_ledgers` ledgers, every ledger at the tip, and at the end of a range.
+The engine decides when to commit ([ingest.md](ingest.md)): every `batch_ledgers` ledgers, every ledger at the tip, and at the end of a range. Several plugins can run at once, each with its own checkpoint; a plugin only gets ledgers above its checkpoint.
 
 ## Writing one
 

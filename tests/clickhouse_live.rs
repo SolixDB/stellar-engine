@@ -159,7 +159,7 @@ async fn ingest_matches_the_data_lake() {
         .await
         .unwrap();
     let mut plugin = fresh_plugin("ingest").await;
-    ingest_range(&lake, &mut plugin, 65473815..=65473819, 4, 2)
+    ingest_range(&lake, &mut [&mut plugin], 65473815..=65473819, 4, 2)
         .await
         .unwrap();
     assert_eq!(plugin.start().await.unwrap(), Some(65473819));
@@ -177,7 +177,7 @@ async fn ingest_matches_the_data_lake() {
     }
     assert_eq!(per_ledger, expected);
 
-    ingest_range(&lake, &mut plugin, 65473815..=65473819, 4, 2)
+    ingest_range(&lake, &mut [&mut plugin], 65473815..=65473819, 4, 2)
         .await
         .unwrap();
     assert_eq!(count(&plugin, "ledgers").await, 5);

@@ -96,14 +96,14 @@ async fn main() -> Result<()> {
                 let end = number(2)?.context(usage)?;
                 let concurrency = number(3)?.unwrap_or(64) as usize;
                 let batch = number(4)?.map_or(BATCH_LEDGERS, |b| b as usize);
-                ingest_range(&lake, &mut progress, start..=end, concurrency, batch).await?;
+                ingest_range(&lake, &mut [&mut progress], start..=end, concurrency, batch).await?;
                 println!("done");
             }
             Some("follow") => {
                 let start = number(1)?.context(usage)?;
                 let concurrency = number(2)?.unwrap_or(64) as usize;
                 let batch = number(3)?.map_or(BATCH_LEDGERS, |b| b as usize);
-                ingest_follow(&lake, &mut progress, start, concurrency, batch).await?;
+                ingest_follow(&lake, &mut [&mut progress], start, concurrency, batch).await?;
             }
             _ => bail!(usage),
         }

@@ -18,6 +18,7 @@ pub struct ClickHousePlugin {
 
 #[derive(Row, Serialize, Deserialize)]
 struct Checkpoint {
+    plugin: String,
     ledger_sequence: u32,
 }
 
@@ -45,7 +46,8 @@ impl ClickHousePlugin {
     async fn checkpoint(&self) -> Result<Option<u32>> {
         Ok(self
             .client
-            .query("SELECT maxOrNull(ledger_sequence) FROM checkpoint")
+            .query("SELECT maxOrNull(ledger_sequence) FROM checkpoint WHERE plugin = ?")
+            .bind(self.name())
             .fetch_one::<Option<u32>>()
             .await?)
     }
@@ -105,6 +107,7 @@ impl Plugin for ClickHousePlugin {
         self.insert(
             "checkpoint",
             &[Checkpoint {
+                plugin: self.name().to_string(),
                 ledger_sequence: up_to,
             }],
         )

@@ -56,7 +56,7 @@ The checkpoint lives in the same store as the data, and only the checkpoint says
 
 No ledger is lost and none is stored twice. Ctrl+C is just another crash.
 
-**One writer per store.** `start` deletes everything above the checkpoint, so two engines writing to the same store would delete each other's rows.
+**One writer per plugin.** `start` deletes everything above the checkpoint, so two engines running the same plugin on the same store would delete each other's rows. Different plugins can share a store as long as their names differ.
 
 ## Plugins
 

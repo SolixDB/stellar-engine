@@ -95,6 +95,30 @@ async fn schema_can_be_created_twice() {
 
 #[tokio::test]
 #[ignore = "needs clickhouse"]
+async fn checkpoint_is_per_plugin() {
+    let mut plugin = fresh_plugin("per_plugin").await;
+    plugin
+        .client()
+        .query("INSERT INTO checkpoint (plugin, ledger_sequence) VALUES ('other', 99999999)")
+        .execute()
+        .await
+        .unwrap();
+    assert_eq!(plugin.start().await.unwrap(), None);
+
+    store_fixture(&mut plugin).await;
+    assert_eq!(plugin.start().await.unwrap(), Some(65473815));
+    let other: Option<u32> = plugin
+        .client()
+        .query("SELECT maxOrNull(ledger_sequence) FROM checkpoint WHERE plugin = 'other'")
+        .fetch_one()
+        .await
+        .unwrap();
+    assert_eq!(other, Some(99999999));
+    drop_database(&plugin).await;
+}
+
+#[tokio::test]
+#[ignore = "needs clickhouse"]
 async fn write_then_read_back() {
     let mut plugin = fresh_plugin("write").await;
     let rows = store_fixture(&mut plugin).await;

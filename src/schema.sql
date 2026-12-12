@@ -65,9 +65,10 @@ SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;
 
 CREATE TABLE IF NOT EXISTS checkpoint
 (
+    plugin LowCardinality(String),
     ledger_sequence UInt32,
     written_at DateTime('UTC') DEFAULT now()
 )
 ENGINE = ReplacingMergeTree(ledger_sequence)
-ORDER BY tuple()
+ORDER BY plugin
 SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;

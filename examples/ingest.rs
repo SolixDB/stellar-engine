@@ -3,8 +3,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result, bail};
 use stellar_engine::clickhouse::Client;
 use stellar_engine::{
-    BATCH_LEDGERS, ClickHousePlugin, DataLake, PUBNET_PASSPHRASE, PUBNET_URL, Plugin, Rows,
-    async_trait, ingest_follow, ingest_range,
+    AddressIndexPlugin, BATCH_LEDGERS, ClickHousePlugin, DataLake, PUBNET_PASSPHRASE, PUBNET_URL,
+    Plugin, Rows, async_trait, ingest_follow, ingest_range, network_id,
 };
 use stellar_xdr::LedgerCloseMeta;
 
@@ -80,6 +80,12 @@ async fn main() -> Result<()> {
     let database = std::env::var("CLICKHOUSE_DATABASE").unwrap_or_else(|_| "stellar".into());
     let lake = DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE).await?;
     let clickhouse = ClickHousePlugin::connect(Client::default().with_url(&url), &database).await?;
+    let mut index = AddressIndexPlugin::connect(
+        Client::default().with_url(&url),
+        &database,
+        network_id(PUBNET_PASSPHRASE),
+    )
+    .await?;
     println!("writing to {url}, database {database}");
     let mut progress = Progress {
         clickhouse,
@@ -96,14 +102,28 @@ async fn main() -> Result<()> {
                 let end = number(2)?.context(usage)?;
                 let concurrency = number(3)?.unwrap_or(64) as usize;
                 let batch = number(4)?.map_or(BATCH_LEDGERS, |b| b as usize);
-                ingest_range(&lake, &mut [&mut progress], start..=end, concurrency, batch).await?;
+                ingest_range(
+                    &lake,
+                    &mut [&mut progress, &mut index],
+                    start..=end,
+                    concurrency,
+                    batch,
+                )
+                .await?;
                 println!("done");
             }
             Some("follow") => {
                 let start = number(1)?.context(usage)?;
                 let concurrency = number(2)?.unwrap_or(64) as usize;
                 let batch = number(3)?.map_or(BATCH_LEDGERS, |b| b as usize);
-                ingest_follow(&lake, &mut [&mut progress], start, concurrency, batch).await?;
+                ingest_follow(
+                    &lake,
+                    &mut [&mut progress, &mut index],
+                    start,
+                    concurrency,
+                    batch,
+                )
+                .await?;
             }
             _ => bail!(usage),
         }

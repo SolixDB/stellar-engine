@@ -1,7 +1,8 @@
 use stellar_engine::clickhouse::{Client, RowOwned, RowWrite};
 use stellar_engine::{
-    ClickHousePlugin, DataLake, EventRow, PUBNET_PASSPHRASE, PUBNET_URL, Plugin, Rows,
-    TransactionRow, decode_batch, ingest_range, network_id, transaction_count,
+    ActivityRow, AddressIndexPlugin, ClickHousePlugin, DataLake, EventRow, PUBNET_PASSPHRASE,
+    PUBNET_URL, Plugin, Rows, TransactionRow, addresses, decode_batch, ingest_range, network_id,
+    transaction_count,
 };
 use stellar_xdr::LedgerCloseMeta;
 
@@ -206,4 +207,115 @@ async fn ingest_matches_the_data_lake() {
         .unwrap();
     assert_eq!(count(&plugin, "ledgers").await, 5);
     drop_database(&plugin).await;
+}
+
+#[tokio::test]
+#[ignore = "needs clickhouse and network"]
+async fn address_index_matches_transactions_and_resumes() {
+    let lake = DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE)
+        .await
+        .unwrap();
+    let mut tables = fresh_plugin("address").await;
+    let database = tables.client().database().unwrap().to_string();
+    let connect_index =
+        || AddressIndexPlugin::connect(client(), &database, network_id(PUBNET_PASSPHRASE));
+    let mut index = connect_index().await.unwrap();
+
+    // The index stops at 65473817 while the tables run on to 65473819.
+    ingest_range(
+        &lake,
+        &mut [&mut tables, &mut index],
+        65473815..=65473817,
+        4,
+        2,
+    )
+    .await
+    .unwrap();
+    ingest_range(&lake, &mut [&mut tables], 65473815..=65473819, 4, 2)
+        .await
+        .unwrap();
+
+    // Restart both: only the index has work left, from 65473818.
+    let mut tables = ClickHousePlugin::connect(client(), &database)
+        .await
+        .unwrap();
+    let mut index = connect_index().await.unwrap();
+    assert_eq!(index.start().await.unwrap(), Some(65473817));
+    ingest_range(
+        &lake,
+        &mut [&mut tables, &mut index],
+        65473815..=65473819,
+        4,
+        2,
+    )
+    .await
+    .unwrap();
+    assert_eq!(tables.start().await.unwrap(), Some(65473819));
+    assert_eq!(index.start().await.unwrap(), Some(65473819));
+
+    // Every row the data lake yields, exactly once.
+    let key = |r: &ActivityRow| {
+        (
+            r.address.clone(),
+            r.ledger_sequence,
+            r.transaction_index,
+            r.operation_index,
+            r.role.clone(),
+        )
+    };
+    let mut expected = Vec::new();
+    let mut transactions = 0;
+    for seq in 65473815..=65473819 {
+        let meta = lake.fetch_batch(seq).await.unwrap().ledger_close_metas[0].clone();
+        let mut rows = Rows::default();
+        rows.add(&meta, network_id(PUBNET_PASSPHRASE)).unwrap();
+        transactions += rows.transactions.len() as u64;
+        expected.extend(
+            addresses(&meta, &rows, network_id(PUBNET_PASSPHRASE))
+                .unwrap()
+                .into_iter()
+                .map(|a| ActivityRow {
+                    address: a.address,
+                    ledger_sequence: a.ledger_sequence,
+                    transaction_index: a.transaction_index,
+                    operation_index: a.operation_index,
+                    role: a.role.as_str().to_string(),
+                }),
+        );
+    }
+    expected.sort_by_key(key);
+    let mut stored: Vec<ActivityRow> = index
+        .client()
+        .query("SELECT ?fields FROM address_activity")
+        .fetch_all()
+        .await
+        .unwrap();
+    stored.sort_by_key(key);
+    assert_eq!(stored, expected);
+    assert_eq!(count(&tables, "transactions").await, transactions);
+
+    // The busiest source account: its tx_source rows are exactly its transactions.
+    let account: String = tables
+        .client()
+        .query("SELECT source_account FROM transactions GROUP BY source_account ORDER BY count() DESC, source_account LIMIT 1")
+        .fetch_one()
+        .await
+        .unwrap();
+    let txs: Vec<(u32, u32)> = tables
+        .client()
+        .query("SELECT ledger_sequence, transaction_index FROM transactions WHERE source_account = ? ORDER BY ledger_sequence, transaction_index")
+        .bind(&account)
+        .fetch_all()
+        .await
+        .unwrap();
+    let activity: Vec<(u32, u32)> = tables
+        .client()
+        .query("SELECT ledger_sequence, transaction_index FROM address_activity WHERE address = ? AND role = 'tx_source' ORDER BY ledger_sequence, transaction_index")
+        .bind(&account)
+        .fetch_all()
+        .await
+        .unwrap();
+    assert!(txs.len() > 1);
+    assert_eq!(activity, txs);
+    drop_database(&tables).await;
 }

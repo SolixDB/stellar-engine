@@ -1,3 +1,4 @@
+pub mod addresses;
 pub mod checkpoint;
 pub mod clickhouse_plugin;
 pub mod config;
@@ -13,6 +14,7 @@ pub mod replay;
 pub mod rows;
 pub mod scval;
 
+pub use addresses::{AddressRow, Role, addresses};
 pub use async_trait::async_trait;
 pub use clickhouse;
 pub use clickhouse_plugin::ClickHousePlugin;

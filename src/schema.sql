@@ -63,6 +63,18 @@ PARTITION BY toYYYYMM(close_time)
 ORDER BY (contract_id, ledger_sequence, transaction_index, event_index)
 SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;
 
+CREATE TABLE IF NOT EXISTS address_activity
+(
+    address String,
+    ledger_sequence UInt32,
+    transaction_index UInt32,
+    operation_index Nullable(UInt32),
+    role LowCardinality(String)
+)
+ENGINE = MergeTree
+ORDER BY (address, ledger_sequence, transaction_index)
+SETTINGS fsync_after_insert = 1, fsync_part_directory = 1;
+
 CREATE TABLE IF NOT EXISTS checkpoint
 (
     plugin LowCardinality(String),

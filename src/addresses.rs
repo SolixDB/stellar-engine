@@ -20,6 +20,19 @@ pub enum Role {
     EventTopic,
 }
 
+impl Role {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Role::TxSource => "tx_source",
+            Role::FeePayer => "fee_payer",
+            Role::OpSource => "op_source",
+            Role::Destination => "destination",
+            Role::InvokedContract => "invoked_contract",
+            Role::EventTopic => "event_topic",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AddressRow {
     pub address: String,

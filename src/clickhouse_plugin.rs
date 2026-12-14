@@ -22,45 +22,80 @@ struct Checkpoint {
     ledger_sequence: u32,
 }
 
-impl ClickHousePlugin {
-    pub async fn connect(client: Client, database: &str) -> Result<Self> {
+/// Creates `database` and every table in `schema.sql`, then returns a client bound to it.
+pub(crate) async fn open(client: Client, database: &str) -> Result<Client> {
+    client
+        .query("CREATE DATABASE IF NOT EXISTS ?")
+        .bind(Identifier(database))
+        .execute()
+        .await?;
+    let client = client.with_database(database);
+    for statement in SCHEMA.split(';').map(str::trim).filter(|s| !s.is_empty()) {
+        client.query(statement).execute().await?;
+    }
+    Ok(client)
+}
+
+pub(crate) async fn checkpoint(client: &Client, plugin: &str) -> Result<Option<u32>> {
+    Ok(client
+        .query("SELECT maxOrNull(ledger_sequence) FROM checkpoint WHERE plugin = ?")
+        .bind(plugin)
+        .fetch_one::<Option<u32>>()
+        .await?)
+}
+
+pub(crate) async fn save_checkpoint(client: &Client, plugin: &str, up_to: u32) -> Result<()> {
+    let row = Checkpoint {
+        plugin: plugin.to_string(),
+        ledger_sequence: up_to,
+    };
+    insert(client, "checkpoint", &[row]).await
+}
+
+/// Deletes rows a crashed run wrote past the checkpoint.
+pub(crate) async fn delete_above(client: &Client, table: &str, done: u32) -> Result<()> {
+    let left_over: u64 = client
+        .query("SELECT count() FROM ? WHERE ledger_sequence > ?")
+        .bind(Identifier(table))
+        .bind(done)
+        .fetch_one()
+        .await?;
+    if left_over > 0 {
         client
-            .query("CREATE DATABASE IF NOT EXISTS ?")
-            .bind(Identifier(database))
+            .query("DELETE FROM ? WHERE ledger_sequence > ?")
+            .bind(Identifier(table))
+            .bind(done)
             .execute()
             .await?;
-        let client = client.with_database(database);
-        for statement in SCHEMA.split(';').map(str::trim).filter(|s| !s.is_empty()) {
-            client.query(statement).execute().await?;
-        }
+    }
+    Ok(())
+}
+
+pub(crate) async fn insert<T: RowOwned + RowWrite>(
+    client: &Client,
+    table: &str,
+    rows: &[T],
+) -> Result<()> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let mut insert = client.insert::<T>(table).await?;
+    for row in rows {
+        insert.write(row).await?;
+    }
+    Ok(insert.end().await?)
+}
+
+impl ClickHousePlugin {
+    pub async fn connect(client: Client, database: &str) -> Result<Self> {
         Ok(Self {
-            client,
+            client: open(client, database).await?,
             pending: Rows::default(),
         })
     }
 
     pub fn client(&self) -> &Client {
         &self.client
-    }
-
-    async fn checkpoint(&self) -> Result<Option<u32>> {
-        Ok(self
-            .client
-            .query("SELECT maxOrNull(ledger_sequence) FROM checkpoint WHERE plugin = ?")
-            .bind(self.name())
-            .fetch_one::<Option<u32>>()
-            .await?)
-    }
-
-    async fn insert<T: RowOwned + RowWrite>(&self, table: &str, rows: &[T]) -> Result<()> {
-        if rows.is_empty() {
-            return Ok(());
-        }
-        let mut insert = self.client.insert::<T>(table).await?;
-        for row in rows {
-            insert.write(row).await?;
-        }
-        Ok(insert.end().await?)
     }
 }
 
@@ -72,23 +107,9 @@ impl Plugin for ClickHousePlugin {
 
     async fn start(&mut self) -> Result<Option<u32>> {
         self.pending = Rows::default();
-        let done = self.checkpoint().await?;
+        let done = checkpoint(&self.client, self.name()).await?;
         for table in DATA_TABLES {
-            let left_over: u64 = self
-                .client
-                .query("SELECT count() FROM ? WHERE ledger_sequence > ?")
-                .bind(Identifier(table))
-                .bind(done.unwrap_or(0))
-                .fetch_one()
-                .await?;
-            if left_over > 0 {
-                self.client
-                    .query("DELETE FROM ? WHERE ledger_sequence > ?")
-                    .bind(Identifier(table))
-                    .bind(done.unwrap_or(0))
-                    .execute()
-                    .await?;
-            }
+            delete_above(&self.client, table, done.unwrap_or(0)).await?;
         }
         Ok(done)
     }
@@ -100,17 +121,10 @@ impl Plugin for ClickHousePlugin {
 
     async fn commit(&mut self, up_to: u32) -> Result<()> {
         let rows = std::mem::take(&mut self.pending);
-        self.insert("ledgers", &rows.ledgers).await?;
-        self.insert("transactions", &rows.transactions).await?;
-        self.insert("operations", &rows.operations).await?;
-        self.insert("events", &rows.events).await?;
-        self.insert(
-            "checkpoint",
-            &[Checkpoint {
-                plugin: self.name().to_string(),
-                ledger_sequence: up_to,
-            }],
-        )
-        .await
+        insert(&self.client, "ledgers", &rows.ledgers).await?;
+        insert(&self.client, "transactions", &rows.transactions).await?;
+        insert(&self.client, "operations", &rows.operations).await?;
+        insert(&self.client, "events", &rows.events).await?;
+        save_checkpoint(&self.client, self.name(), up_to).await
     }
 }

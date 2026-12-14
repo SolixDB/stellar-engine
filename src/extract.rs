@@ -187,7 +187,7 @@ fn to_json(value: &impl Serialize) -> Result<String> {
     serde_json::to_string(value).map_err(Error::Serialize)
 }
 
-fn operations_of(envelope: &TransactionEnvelope) -> &[XdrOperation] {
+pub(crate) fn operations_of(envelope: &TransactionEnvelope) -> &[XdrOperation] {
     match envelope {
         TransactionEnvelope::TxV0(e) => &e.tx.operations,
         TransactionEnvelope::Tx(e) => &e.tx.operations,
@@ -231,7 +231,7 @@ fn accounts(envelope: &TransactionEnvelope) -> (String, String) {
     }
 }
 
-fn base_address(account: &MuxedAccount) -> String {
+pub(crate) fn base_address(account: &MuxedAccount) -> String {
     account.clone().account_id().to_string()
 }
 

@@ -23,6 +23,8 @@ src/
 ├── plugin.rs        what runs on each ledger
 ├── ingest.rs        range or tip → rows → plugin, in batches
 ├── clickhouse_plugin.rs  ClickHouse tables + exactly-once writes
+├── addresses.rs     ledger → every address it touched, with a role
+├── address_index_plugin.rs  address_activity table
 └── schema.sql       ClickHouse tables
 examples/
 ├── fetch_batch.rs   time a real fetch
@@ -32,12 +34,15 @@ examples/
 ├── protocols.rs     first ledger of each protocol version
 └── bench.rs         time each stage of storing a range
 tests/
+├── common/mod.rs        shared fixtures + ClickHouse helpers
 ├── decode_fixture.rs    offline, fixtures
 ├── extract_fixture.rs   offline, fixtures
 ├── datalake_live.rs     pubnet
 ├── replay_live.rs       pubnet
 ├── follow_live.rs       pubnet
-└── clickhouse_live.rs   local ClickHouse (+ pubnet)
+├── address_fixture.rs   offline, fixtures
+├── clickhouse_live.rs   local ClickHouse (+ pubnet)
+└── address_index_live.rs  local ClickHouse (+ pubnet)
 docs/                one .md per src file and example, images/ for the banner
 fixtures/            two real pubnet ledgers (protocol 29 and 20)
 LICENSE-MIT

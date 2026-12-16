@@ -51,7 +51,8 @@ To start over, drop the database: `DROP DATABASE stellar`.
 ## Code
 
 - `Progress` is a plugin that wraps `ClickHousePlugin`: it counts rows in `on_ledger` and prints after each `commit`. The engine only sees a `Plugin`.
-- Calls `ingest_range` or `ingest_follow`.
+- `AddressIndexPlugin` runs next to it in the same database, with its own checkpoint.
+- Calls `ingest_range` or `ingest_follow` with both plugins.
 - Stops on Ctrl+C (`tokio::select!` with `ctrl_c`).
 
-Prev: [clickhouse_plugin.md](clickhouse_plugin.md) · Next: [protocols_example.md](protocols_example.md)
+Prev: [address_index_plugin.md](address_index_plugin.md) · Next: [protocols_example.md](protocols_example.md)

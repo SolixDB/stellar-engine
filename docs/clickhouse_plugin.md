@@ -78,4 +78,4 @@ cargo test --test clickhouse_live -- --ignored
 | `start_deletes_rows_above_checkpoint` | rows for C + 1 without a checkpoint → `start` deletes them, C stays |
 | `ingest_matches_the_data_lake` | needs network too: 65473815–65473819, batch 2 → txs per ledger match `transaction_count`; running again adds nothing |
 
-Prev: [ingest.md](ingest.md) · Next: [ingest_example.md](ingest_example.md)
+Prev: [ingest.md](ingest.md) · Next: [addresses.md](addresses.md)

@@ -1,23 +1,27 @@
 # lib.rs
 
-Exports the modules so users can write `stellar_engine::DataLakeConfig`.
+Re-exports everything at the top, so users write `stellar_engine::DataLakeConfig`. Modules are private except `checkpoint` (its `load`/`save` are called as `checkpoint::load`).
 
 ```rust
+mod address_index_plugin;
+mod addresses;
 pub mod checkpoint;
-pub mod clickhouse_plugin;
-pub mod config;
-pub mod datalake;
-pub mod decode;
-pub mod error;
-pub mod extract;
-pub mod follow;
-pub mod ingest;
-pub mod layout;
-pub mod plugin;
-pub mod replay;
-pub mod rows;
-pub mod scval;
+mod clickhouse_plugin;
+mod config;
+mod datalake;
+mod decode;
+mod error;
+mod extract;
+mod follow;
+mod ingest;
+mod layout;
+mod plugin;
+mod replay;
+mod rows;
+mod scval;
 
+pub use address_index_plugin::{ActivityRow, AddressIndexPlugin};
+pub use addresses::{AddressRow, Role, addresses};
 pub use async_trait::async_trait;
 pub use clickhouse;
 pub use clickhouse_plugin::ClickHousePlugin;

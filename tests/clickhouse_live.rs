@@ -1,44 +1,17 @@
-use stellar_engine::clickhouse::{Client, RowOwned, RowWrite};
+mod common;
+
+use common::{client, drop_database, fixture, fresh_database};
+use stellar_engine::clickhouse::{RowOwned, RowWrite};
 use stellar_engine::{
     ActivityRow, AddressIndexPlugin, ClickHousePlugin, DataLake, EventRow, PUBNET_PASSPHRASE,
-    PUBNET_URL, Plugin, Rows, TransactionRow, addresses, decode_batch, ingest_range, network_id,
+    PUBNET_URL, Plugin, Rows, TransactionRow, addresses, ingest_range, network_id,
     transaction_count,
 };
-use stellar_xdr::LedgerCloseMeta;
-
-const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
-
-fn client() -> Client {
-    let url = std::env::var("CLICKHOUSE_URL").unwrap_or_else(|_| "http://localhost:8123".into());
-    Client::default().with_url(url)
-}
 
 async fn fresh_plugin(name: &str) -> ClickHousePlugin {
-    let database = format!("stellar_engine_test_{name}_{}", std::process::id());
-    client()
-        .query(&format!("DROP DATABASE IF EXISTS {database}"))
-        .execute()
-        .await
-        .unwrap();
-    ClickHousePlugin::connect(client(), &database)
+    ClickHousePlugin::connect(client(), &fresh_database(name).await)
         .await
         .unwrap()
-}
-
-async fn drop_database(plugin: &ClickHousePlugin) {
-    let database = plugin.client().database().unwrap().to_string();
-    client()
-        .query(&format!("DROP DATABASE {database}"))
-        .execute()
-        .await
-        .unwrap();
-}
-
-fn fixture() -> (LedgerCloseMeta, Rows) {
-    let meta = decode_batch(FIXTURE).unwrap().ledger_close_metas[0].clone();
-    let mut rows = Rows::default();
-    rows.add(&meta, network_id(PUBNET_PASSPHRASE)).unwrap();
-    (meta, rows)
 }
 
 async fn store_fixture(plugin: &mut ClickHousePlugin) -> Rows {
@@ -80,7 +53,7 @@ async fn empty_database_has_no_checkpoint() {
     let mut plugin = fresh_plugin("empty").await;
     assert_eq!(plugin.start().await.unwrap(), None);
     assert_eq!(counts(&plugin).await, [0, 0, 0, 0]);
-    drop_database(&plugin).await;
+    drop_database(plugin.client()).await;
 }
 
 #[tokio::test]
@@ -91,7 +64,7 @@ async fn schema_can_be_created_twice() {
     ClickHousePlugin::connect(client(), &database)
         .await
         .unwrap();
-    drop_database(&plugin).await;
+    drop_database(plugin.client()).await;
 }
 
 #[tokio::test]
@@ -115,7 +88,7 @@ async fn checkpoint_is_per_plugin() {
         .await
         .unwrap();
     assert_eq!(other, Some(99999999));
-    drop_database(&plugin).await;
+    drop_database(plugin.client()).await;
 }
 
 #[tokio::test]
@@ -144,7 +117,7 @@ async fn write_then_read_back() {
     let mut expected = rows.events.clone();
     expected.sort_by_key(|e| (e.transaction_index, e.event_index));
     assert_eq!(events, expected);
-    drop_database(&plugin).await;
+    drop_database(plugin.client()).await;
 }
 
 #[tokio::test]
@@ -174,7 +147,7 @@ async fn start_deletes_rows_above_checkpoint() {
         .unwrap();
     assert_eq!(restarted.start().await.unwrap(), Some(65473815));
     assert_eq!(counts(&restarted).await, [1, 154, 417, 310]);
-    drop_database(&plugin).await;
+    drop_database(plugin.client()).await;
 }
 
 #[tokio::test]
@@ -206,7 +179,7 @@ async fn ingest_matches_the_data_lake() {
         .await
         .unwrap();
     assert_eq!(count(&plugin, "ledgers").await, 5);
-    drop_database(&plugin).await;
+    drop_database(plugin.client()).await;
 }
 
 #[tokio::test]
@@ -317,5 +290,5 @@ async fn address_index_matches_transactions_and_resumes() {
         .unwrap();
     assert!(txs.len() > 1);
     assert_eq!(activity, txs);
-    drop_database(&tables).await;
+    drop_database(tables.client()).await;
 }

@@ -1,12 +1,12 @@
+mod common;
+
+use common::{EARLY_FIXTURE, FIXTURE};
 use std::collections::HashSet;
 
 use stellar_engine::{
     AddressRow, PUBNET_PASSPHRASE, Role, Rows, addresses, decode_batch, match_envelopes, network_id,
 };
 use stellar_xdr::TransactionEnvelope;
-
-const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
-const EARLY_FIXTURE: &[u8] = include_bytes!("../fixtures/FCF8DA7F--50800000.xdr.zst");
 
 #[test]
 fn every_transaction_has_a_tx_source() {

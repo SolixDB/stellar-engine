@@ -1,11 +1,11 @@
+mod common;
+
+use common::{EARLY_FIXTURE, FIXTURE};
 use stellar_engine::{
     Error, Operation, PUBNET_PASSPHRASE, Transaction, decode_batch, extract_events, extract_ledger,
     extract_operations, extract_transactions, match_envelopes, network_id,
 };
 use stellar_xdr::{ContractEvent, LedgerCloseMeta, Limits, ReadXdr};
-
-const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
-const EARLY_FIXTURE: &[u8] = include_bytes!("../fixtures/FCF8DA7F--50800000.xdr.zst");
 
 #[test]
 fn extracts_ledger_header() {

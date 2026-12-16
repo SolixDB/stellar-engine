@@ -1,14 +1,10 @@
-use std::path::PathBuf;
+mod common;
+
+use common::temp_checkpoint;
 
 use stellar_engine::{
     DataLake, Error, PUBNET_PASSPHRASE, PUBNET_URL, checkpoint, ledger_sequence, replay,
 };
-
-fn temp_checkpoint(name: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!("stellar-engine-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_file(&path);
-    path
-}
 
 #[tokio::test]
 #[ignore = "needs network"]

@@ -1,7 +1,8 @@
+mod common;
+
+use common::FIXTURE;
 use stellar_engine::{Error, decode_batch, ledger_sequence, transaction_count};
 use stellar_xdr::LedgerCloseMeta;
-
-const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
 
 #[test]
 fn decodes_fixture() {

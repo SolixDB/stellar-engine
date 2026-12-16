@@ -1,9 +1,9 @@
+mod common;
+
+use common::{EARLY_FIXTURE, FIXTURE};
 use stellar_engine::{
     DataLake, Error, PUBNET_PASSPHRASE, PUBNET_URL, ledger_sequence, transaction_count,
 };
-
-const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
-const EARLY_FIXTURE: &[u8] = include_bytes!("../fixtures/FCF8DA7F--50800000.xdr.zst");
 
 #[tokio::test]
 #[ignore = "needs network"]

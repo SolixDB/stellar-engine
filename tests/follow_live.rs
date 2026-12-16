@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+mod common;
+
+use common::temp_checkpoint;
+use std::path::Path;
 use std::time::Duration;
 
 use stellar_engine::{
@@ -7,12 +10,6 @@ use stellar_engine::{
 
 const KNOWN_LEDGER: u32 = 65473815;
 const TIMEOUT: Duration = Duration::from_secs(120);
-
-fn temp_checkpoint(name: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!("stellar-engine-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_file(&path);
-    path
-}
 
 async fn connect() -> DataLake {
     DataLake::connect(PUBNET_URL, PUBNET_PASSPHRASE)

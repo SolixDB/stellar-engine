@@ -1,47 +1,16 @@
-use stellar_engine::clickhouse::Client;
+mod common;
+
+use common::{client, drop_database, fixture, fresh_database};
 use stellar_engine::{
     ActivityRow, AddressIndexPlugin, ClickHousePlugin, DataLake, PUBNET_PASSPHRASE, PUBNET_URL,
-    Plugin, Rows, addresses, decode_batch, ingest_range, network_id,
+    Plugin, addresses, ingest_range, network_id,
 };
-use stellar_xdr::LedgerCloseMeta;
-
-const FIXTURE: &[u8] = include_bytes!("../fixtures/FC18F2E8--65473815.xdr.zst");
-
-fn client() -> Client {
-    let url = std::env::var("CLICKHOUSE_URL").unwrap_or_else(|_| "http://localhost:8123".into());
-    Client::default().with_url(url)
-}
-
-fn database(name: &str) -> String {
-    format!("stellar_engine_test_address_{name}_{}", std::process::id())
-}
 
 async fn fresh_plugin(name: &str) -> AddressIndexPlugin {
-    let database = database(name);
-    client()
-        .query(&format!("DROP DATABASE IF EXISTS {database}"))
-        .execute()
-        .await
-        .unwrap();
+    let database = fresh_database(&format!("address_{name}")).await;
     AddressIndexPlugin::connect(client(), &database, network_id(PUBNET_PASSPHRASE))
         .await
         .unwrap()
-}
-
-async fn drop_database(plugin: &AddressIndexPlugin) {
-    let database = plugin.client().database().unwrap().to_string();
-    client()
-        .query(&format!("DROP DATABASE {database}"))
-        .execute()
-        .await
-        .unwrap();
-}
-
-fn fixture() -> (LedgerCloseMeta, Rows) {
-    let meta = decode_batch(FIXTURE).unwrap().ledger_close_metas[0].clone();
-    let mut rows = Rows::default();
-    rows.add(&meta, network_id(PUBNET_PASSPHRASE)).unwrap();
-    (meta, rows)
 }
 
 async fn stored(plugin: &AddressIndexPlugin) -> Vec<ActivityRow> {
@@ -103,7 +72,7 @@ async fn write_then_read_back() {
     });
     assert!(!expected.is_empty());
     assert_eq!(stored(&plugin).await, expected);
-    drop_database(&plugin).await;
+    drop_database(plugin.client()).await;
 }
 
 #[tokio::test]
@@ -131,7 +100,7 @@ async fn start_deletes_rows_above_checkpoint() {
             .unwrap();
     assert_eq!(restarted.start().await.unwrap(), Some(65473815));
     assert_eq!(stored(&restarted).await, committed);
-    drop_database(&plugin).await;
+    drop_database(plugin.client()).await;
 }
 
 #[tokio::test]
@@ -177,5 +146,5 @@ async fn runs_next_to_clickhouse_plugin() {
     .await
     .unwrap();
     assert_eq!(stored(&index).await.len(), before);
-    drop_database(&index).await;
+    drop_database(index.client()).await;
 }

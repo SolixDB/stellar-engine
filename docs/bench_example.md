@@ -63,4 +63,4 @@ transactions   276718    38.0 MB       62.3 MB               38.0
 - Sizes come from `system.parts` (active parts, checkpoint table left out).
 - Ctrl+C stops the run and still prints the numbers for what was stored.
 
-Prev: [protocols_example.md](protocols_example.md)
+Prev: [protocols_example.md](protocols_example.md) · Next: [measure_example.md](measure_example.md)

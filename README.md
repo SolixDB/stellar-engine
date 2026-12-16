@@ -32,7 +32,8 @@ examples/
 ├── follow.rs        follow the tip, one line per ledger
 ├── ingest.rs        store a range or the tip in ClickHouse
 ├── protocols.rs     first ledger of each protocol version
-└── bench.rs         time each stage of storing a range
+├── bench.rs         time each stage of storing a range
+└── measure.rs       size a range for the archive format
 tests/
 ├── common/mod.rs        shared fixtures + ClickHouse helpers
 ├── decode_fixture.rs    offline, fixtures
@@ -44,14 +45,14 @@ tests/
 ├── clickhouse_live.rs   local ClickHouse (+ pubnet)
 └── address_index_live.rs  local ClickHouse (+ pubnet)
 docs/                one .md per src file and example, images/ for the banner
-fixtures/            two real pubnet ledgers (protocol 29 and 20)
+fixtures/            two real pubnet ledgers (protocol 29 and 20), archive/ golden files
 LICENSE-MIT
 LICENSE-APACHE
 ```
 
 ## Docs
 
-Start at [docs/lib.md](docs/lib.md).
+Start at [docs/lib.md](docs/lib.md). The archive format (chunk files and indexes) is specified in [docs/archive-format.md](docs/archive-format.md).
 
 ## Run
 

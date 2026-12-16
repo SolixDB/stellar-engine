@@ -212,21 +212,23 @@ fn operation_results(result: &TransactionResultResult) -> Option<&[OperationResu
 }
 
 fn accounts(envelope: &TransactionEnvelope) -> (String, String) {
+    let (source, fee_source) = sources(envelope);
+    let source = base_address(&source);
+    let fee_account = fee_source.map_or_else(|| source.clone(), base_address);
+    (source, fee_account)
+}
+
+/// Tx source and, for fee bumps only, the fee payer, muxed forms intact.
+pub(crate) fn sources(envelope: &TransactionEnvelope) -> (MuxedAccount, Option<&MuxedAccount>) {
     match envelope {
-        TransactionEnvelope::TxV0(e) => {
-            let source = base_address(&MuxedAccount::Ed25519(e.tx.source_account_ed25519.clone()));
-            (source.clone(), source)
-        }
-        TransactionEnvelope::Tx(e) => {
-            let source = base_address(&e.tx.source_account);
-            (source.clone(), source)
-        }
+        TransactionEnvelope::TxV0(e) => (
+            MuxedAccount::Ed25519(e.tx.source_account_ed25519.clone()),
+            None,
+        ),
+        TransactionEnvelope::Tx(e) => (e.tx.source_account.clone(), None),
         TransactionEnvelope::TxFeeBump(e) => {
             let FeeBumpTransactionInnerTx::Tx(inner) = &e.tx.inner_tx;
-            (
-                base_address(&inner.tx.source_account),
-                base_address(&e.tx.fee_source),
-            )
+            (inner.tx.source_account.clone(), Some(&e.tx.fee_source))
         }
     }
 }

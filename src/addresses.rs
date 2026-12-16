@@ -2,12 +2,11 @@ use std::collections::HashSet;
 use std::str::FromStr;
 
 use stellar_xdr::{
-    Claimant, FeeBumpTransactionInnerTx, HostFunction, LedgerCloseMeta, MuxedAccount,
-    OperationBody, ScAddress, TransactionEnvelope,
+    Claimant, HostFunction, LedgerCloseMeta, MuxedAccount, OperationBody, ScAddress,
 };
 
 use crate::error::Result;
-use crate::extract::{base_address, match_envelopes, operations_of};
+use crate::extract::{base_address, match_envelopes, operations_of, sources};
 use crate::rows::{Rows, TransactionRow};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -51,24 +50,17 @@ pub fn addresses(
     let envelopes = match_envelopes(meta, network_id)?;
     let mut found = Vec::new();
     for (tx, envelope) in rows.transactions.iter().zip(envelopes) {
-        let (source, fee_source) = match envelope {
-            TransactionEnvelope::TxV0(_) => (None, None),
-            TransactionEnvelope::Tx(e) => (Some(&e.tx.source_account), None),
-            TransactionEnvelope::TxFeeBump(e) => {
-                let FeeBumpTransactionInnerTx::Tx(inner) = &e.tx.inner_tx;
-                (Some(&inner.tx.source_account), Some(&e.tx.fee_source))
-            }
-        };
+        let (source, fee_source) = sources(envelope);
         found.push(row(tx, tx.source_account.clone(), Role::TxSource));
-        found.extend(muxed(source).map(|m| row(tx, m, Role::TxSource)));
-        if fee_source.is_some() {
+        found.extend(muxed(&source).map(|m| row(tx, m, Role::TxSource)));
+        if let Some(fee_source) = fee_source {
             found.push(row(tx, tx.fee_account.clone(), Role::FeePayer));
             found.extend(muxed(fee_source).map(|m| row(tx, m, Role::FeePayer)));
         }
         for (op, i) in operations_of(envelope).iter().zip(1..) {
             for account in destinations(&op.body) {
                 found.push(op_row(tx, i, base_address(&account), Role::Destination));
-                found.extend(muxed(Some(&account)).map(|m| op_row(tx, i, m, Role::Destination)));
+                found.extend(muxed(&account).map(|m| op_row(tx, i, m, Role::Destination)));
             }
             if let OperationBody::InvokeHostFunction(f) = &op.body
                 && let HostFunction::InvokeContract(args) = &f.host_function
@@ -151,8 +143,8 @@ fn row(tx: &TransactionRow, address: String, role: Role) -> AddressRow {
 }
 
 /// The M… form, if the account is muxed. Its G… base is emitted separately.
-fn muxed(account: Option<&MuxedAccount>) -> Option<String> {
-    match account? {
+fn muxed(account: &MuxedAccount) -> Option<String> {
+    match account {
         m @ MuxedAccount::MuxedEd25519(_) => Some(m.to_string()),
         MuxedAccount::Ed25519(_) => None,
     }
@@ -169,7 +161,7 @@ mod tests {
             id: 42,
             ed25519: Uint256([7; 32]),
         });
-        assert!(muxed(Some(&account)).unwrap().starts_with('M'));
+        assert!(muxed(&account).unwrap().starts_with('M'));
     }
 
     #[test]
@@ -183,6 +175,6 @@ mod tests {
 
     #[test]
     fn plain_account_has_no_m_form() {
-        assert_eq!(muxed(Some(&MuxedAccount::Ed25519(Uint256([7; 32])))), None);
+        assert_eq!(muxed(&MuxedAccount::Ed25519(Uint256([7; 32]))), None);
     }
 }

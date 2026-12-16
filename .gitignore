@@ -1,6 +1,7 @@
 /target
 /replay.checkpoint*
 /follow.checkpoint*
+/tasks
 # Added by code-review-graph
 .code-review-graph/
 .mcp.json
